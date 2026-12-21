@@ -50,6 +50,15 @@ class PrivacyBoundaryTest {
     private fun request(service: JarvisService, task: String) = service.onStartCommand(
         Intent().setAction(JarvisService.ACTION_RUN).putExtra(JarvisService.EXTRA_TASK, task), 0, 1)
 
+    @Test fun freshInstallDefaultsToRussianAndKeepsExternalSharingOff() {
+        assertEquals("ru", settings.speechLanguage)
+        assertFalse(settings.allowGoogleSpeechRecognition)
+        assertFalse(settings.wakeWordEnabled)
+        assertFalse(settings.followUp)
+        assertFalse(settings.rememberTasks)
+        assertFalse(settings.shareMemoryWithCloud)
+    }
+
     @Test fun forgettingUsesTheLocalDeletionPath() {
         val controller = Robolectric.buildService(JarvisService::class.java).create()
         try {
