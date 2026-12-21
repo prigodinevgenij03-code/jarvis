@@ -333,7 +333,7 @@ class Settings(context: Context) {
 
     /** "en" = offline English; "hi" = Google Hindi/Hinglish; "ru" = Google Russian recognizer. */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
+        get() = prefs.getString("speech_lang", "ru") ?: "ru"
         set(v) = prefs.edit().putString("speech_lang", v.takeIf { it in setOf("en", "hi", "ru") } ?: "en").apply()
 
     /** Allow the Android speech service (often Google's online recognizer) to receive microphone audio. Off by default. */
