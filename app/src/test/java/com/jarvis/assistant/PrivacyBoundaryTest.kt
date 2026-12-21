@@ -103,6 +103,21 @@ class PrivacyBoundaryTest {
         assertTrue(ScreenReader.containsSensitiveContent(root))
     }
 
+    @Test fun screenValuesAreRedactedBeforeTheyReachTheModel() {
+        assertEquals("[field contents hidden]", ScreenReader.redactValue("draft message", editable = true))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("verification code 123456", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("1234 5678 9012", editable = false))
+        assertEquals("Search the web", ScreenReader.redactValue("Search the web", editable = false))
+    }
+
+    @Test fun privateNumbersAndVerificationCodesWithholdTheWholeWindow() {
+        val root = AccessibilityNodeInfo.obtain()
+        root.text = "Verification code 123456"
+        assertTrue(ScreenReader.containsSensitiveContent(root))
+        root.text = "Welcome back"
+        assertFalse(ScreenReader.containsSensitiveContent(root))
+    }
+
     @Test fun sensitiveAndUnidentifiedControlsRequireThePersonAtTheScreen() {
         assertTrue(SensitiveActions.canNavigate("Search", false))
         for (label in listOf("Send", "Pay now", "भेजें", "")) assertFalse(SensitiveActions.canNavigate(label, false))
