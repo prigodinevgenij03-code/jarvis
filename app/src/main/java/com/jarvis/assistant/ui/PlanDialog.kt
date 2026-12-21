@@ -99,7 +99,7 @@ class PlanDialog : DialogFragment() {
         ui.openReminder.setOnClickListener { open(true) }
         render()
         return AlertDialog.Builder(context).setTitle(R.string.plan_review).setView(ui.root)
-            .setNegativeButton(android.R.string.cancel, null).create()
+            .setNegativeButton(R.string.cancel, null).create()
     }
 
     private fun calendarDraft(plan: MessagePlan, time: ZonedDateTime, reminder: Boolean): Intent {
