@@ -204,7 +204,7 @@ class PhoneAgent(
                     val sensitive = SensitiveActions.needsConfirmation(label)
                     // A generic spoken "yes" is not bound to the exact recipient and content.
                     // Until a structured confirmation flow exists, the person must perform this final tap.
-                    a11y.tap(id, { !host.isCancelled }, confirmed = false).also {
+                    a11y.tap(id, { !host.isCancelled }).also {
                         if (sensitive && it == "Tapped by you.") host.onIrreversible()
                     }
                 }
