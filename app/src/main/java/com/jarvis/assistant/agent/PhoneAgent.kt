@@ -63,14 +63,14 @@ class PhoneAgent(
      */
     fun run(task: String, conversation: List<Pair<String, String>> = emptyList()): AgentResult {
         val a11y = JarvisAccessibilityService.instance
-            ?: return AgentResult(false, "I can't control the phone yet. Please turn on phone control in the Jarvis app.")
+            ?: return AgentResult(false, "Пока я не могу управлять телефоном. Включите управление телефоном в приложении Джарвис.")
         userConfirmed = false
         val models = gate.plan(task, TaskKind.AGENT)
         if (models.isEmpty()) {
             return AgentResult(
                 false,
-                if (settings.modelsInOrder().isEmpty()) "No AI model is set up yet. Add one on the Models page in the Jarvis app."
-                else "None of your models can be used in ${settings.aiMode.name.lowercase()} mode.",
+                if (settings.modelsInOrder().isEmpty()) "Модель ИИ ещё не настроена. Добавьте её на вкладке «Модели» в приложении Джарвис."
+                else "Ни одну из сохранённых моделей нельзя использовать в текущем режиме.",
             )
         }
 
@@ -100,7 +100,7 @@ class PhoneAgent(
                 }
             }
         }
-        return AgentResult(false, limitMessage ?: "I couldn't reach any of your AI models. $lastError")
+        return AgentResult(false, limitMessage ?: "Не удалось связаться ни с одной моделью ИИ. $lastError")
     }
 
     private sealed interface Outcome {
@@ -140,16 +140,16 @@ class PhoneAgent(
         var nudges = 0
 
         for (step in 1..settings.maxSteps) {
-            if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+            if (host.isCancelled) return Outcome.Done(AgentResult(false, "Остановил задачу."))
             host.status("Thinking with $name (step $step)…")
-            if (settings.aiMode == com.jarvis.assistant.ai.AiMode.OFFLINE && profile.runtimeClient == null) return Outcome.Done(AgentResult(false, "Offline mode is active."))
+            if (settings.aiMode == com.jarvis.assistant.ai.AiMode.OFFLINE && profile.runtimeClient == null) return Outcome.Done(AgentResult(false, "Включён автономный режим."))
             val modelStartedAt = android.os.SystemClock.elapsedRealtime()
             val turn = try {
                 session.send(userText, outputs)
             } catch (e: Exception) {
                 Log.i(TAG, "step=$step model_failed_after=${android.os.SystemClock.elapsedRealtime() - modelStartedAt}ms")
                 if (host.isCancelled) {
-                    return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+                    return Outcome.Done(AgentResult(false, "Остановил задачу."))
                 }
                 Log.e(TAG, "model call failed", e)
                 return if (e is RateLimited) Outcome.ModelFailed(e.message.orEmpty(), limited = true)
@@ -162,7 +162,7 @@ class PhoneAgent(
             if (turn.toolCalls.isEmpty()) {
                 // Models occasionally answer in prose instead of calling finish. That is not a confirmed result, so it is
                 // never reported as done.
-                if (nudges++ >= 1) return Outcome.Done(AgentResult(false, turn.text.ifBlank { "I couldn't finish that." }))
+                if (nudges++ >= 1) return Outcome.Done(AgentResult(false, turn.text.ifBlank { "Не удалось завершить задачу." }))
                 userText = "Continue the task using the tools. When the task is complete, call finish."
                 outputs = emptyList()
                 continue
@@ -187,7 +187,7 @@ class PhoneAgent(
             }
             outputs = results + skipped
         }
-        return Outcome.Done(AgentResult(false, "I ran out of steps before finishing. The task may be partly done."))
+        return Outcome.Done(AgentResult(false, "Не хватило шагов, чтобы завершить задачу. Возможно, часть действий уже выполнена."))
     }
 
     private fun execute(a11y: JarvisAccessibilityService, call: ToolCall, profile: ModelProfile): ToolOutput {
@@ -302,11 +302,11 @@ class PhoneAgent(
     }
 
     private fun describe(call: ToolCall) = when (call.name) {
-        "open_app" -> "Opening ${call.arguments.optString("name")}…"
-        "type_text" -> "Typing…"
-        "ask_user" -> "Asking you a question…"
-        "look_at_screen" -> "Looking at the screen…"
-        else -> call.name.replace('_', ' ').replaceFirstChar { it.uppercase() } + "…"
+        "open_app" -> "Открываю ${call.arguments.optString("name")}…"
+        "type_text" -> "Ввожу текст…"
+        "ask_user" -> "Задаю вопрос…"
+        "look_at_screen" -> "Изучаю экран…"
+        else -> "Выполняю действие…"
     }
 
     private fun JSONObject.optIntOrNull(key: String): Int? = if (has(key) && !isNull(key)) optInt(key) else null
