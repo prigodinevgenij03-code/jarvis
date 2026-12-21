@@ -17,11 +17,18 @@ object WakePhrase {
         return if (key in russianAliases || key == "привет jarvis" || key == "hey jarvis") DEFAULT else cleaned
     }
 
+    fun isRussianPhrase(text: String): Boolean {
+        val key = text.lowercase(Locale.ROOT)
+            .replace(Regex("[,.;!?]"), "")
+            .trim()
+            .replace(Regex("\\s+"), " ")
+        return key in russianAliases
+    }
+
     fun isValid(text: String): Boolean {
         val cleaned = text.trim()
         if (cleaned.length !in 1..40) return false
-        val key = cleaned.lowercase(Locale.ROOT).replace(Regex("[,.;!?]"), "").trim()
-        return english.matches(cleaned) || key in russianAliases
+        return english.matches(cleaned) || isRussianPhrase(cleaned)
     }
 
     /** Highest-scoring segmentation, as used by the model's SentencePiece unigram tokenizer.
