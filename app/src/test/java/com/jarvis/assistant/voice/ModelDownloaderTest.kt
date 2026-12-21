@@ -45,6 +45,12 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun computesSha256ForDownloadedArchive() {
+        val sample = tmp.newFile("checksum.txt").apply { writeText("hello") }
+        assertEquals("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", ModelDownloader.sha256(sample))
+    }
+
+    @Test
     fun rejectsPathTraversal() {
         val archive = tarBz2("top/../../evil.txt" to "x")
         val target = File(tmp.root, "kokoro").apply { mkdirs(); resolve("keep.txt").writeText("keep") }
