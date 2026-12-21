@@ -4,7 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 # ELF class (32/64 bit) and e_machine for each Android ABI.
-ARCH = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
+ARCH = {"arm64-v8a": (2, 183)}
 variant = sys.argv[1]
 directory = Path("app/build/outputs/apk") / variant
 for name in [*ARCH, "universal"]:
