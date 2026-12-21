@@ -59,7 +59,7 @@ class StartThrottle(
 object RoutePolicy {
     private val CURRENT_INFO = Regex(
         """(?iu)(?<![\p{L}\p{N}_])(?:news|weather|score|scores|price|prices|stock|stocks|today|tonight|tomorrow|yesterday|latest|current|currently|""" +
-            """right now|trending|result|results|rate|новости|погода|курс|цена|цены|сегодня|завтра|вчера|сейчас|последние|актуальн[\p{L}]*|результат[\p{L}]*)""" +
+            """right now|trending|result|results|rate|новости|погод[\p{L}]*|курс[\p{L}]*|цен(?:а|ы|у|е|ой|ами|ах)|сегодня|завтра|вчера|сейчас|последние|актуальн[\p{L}]*|результат[\p{L}]*)""" +
             """(?![\p{L}\p{N}_])""",
     )
     private val COMPLEX = Regex(
