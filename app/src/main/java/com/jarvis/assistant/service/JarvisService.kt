@@ -168,7 +168,7 @@ class JarvisService : Service() {
     }
 
     private fun endPrivateWork(keepConversation: Boolean = false) {
-        board.running().forEach { board.cancel(it.id); history.finish(it.id, "Cancelled") }
+        board.running().forEach { board.cancel(it.id); history.finish(it.id, "Отменено") }
         cancelForeground()
         dropStreamer()
         google.cancel()
@@ -206,7 +206,7 @@ class JarvisService : Service() {
         createChannel()
         try {
             ServiceCompat.startForeground(
-                this, NOTIFICATION_ID, notification("Starting…"),
+                this, NOTIFICATION_ID, notification("Запускаю Джарвиса…"),
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
             )
         } catch (e: Exception) {
@@ -498,8 +498,8 @@ class JarvisService : Service() {
                 heldDelivery = null
                 state = State.IDLE
                 island { it.hide() }
-                update(said ?: "Okay")
-                if (said != null && said != "Cancelled.") say(said, interruptible = true, public = true) { resumeListening() } else resumeListening()
+                update(said ?: "Хорошо.")
+                if (said != null && said != "Задача отменена.") say(said, interruptible = true, public = true) { resumeListening() } else resumeListening()
             }
             else -> runTask(text)
         }
@@ -542,7 +542,7 @@ class JarvisService : Service() {
                 main.post { if (!isStale(id) && !destroyed) update(text) }
             }
             if (!usable) {
-                note(if (Endpoints.isLoopback(profile.baseUrl)) aiRouter.localFailureHint() else "${profile.name} isn't reachable")
+                note(if (Endpoints.isLoopback(profile.baseUrl)) aiRouter.localFailureHint() else "Модель ${profile.name} недоступна.")
                 continue
             }
 
@@ -611,7 +611,7 @@ class JarvisService : Service() {
         }
 
         return AgentResult(
-            false, limitMessage ?: "I couldn't reach any of your AI models. $lastError"
+            false, limitMessage ?: "Не удалось связаться ни с одной моделью ИИ. $lastError"
         )
     }
 
@@ -697,13 +697,13 @@ class JarvisService : Service() {
         interruptedWork = false
         heldDelivery = null
         if (then != null) {
-            if (said != null && said != "Cancelled.") pendingNote = said
+            if (said != null && said != "Задача отменена.") pendingNote = said
             runTask(then)
             return
         }
         state = State.IDLE
         island { it.hide() }
-        update(said ?: "Nothing to cancel")
+        update(said ?: "Нет активной задачи для отмены.")
         say(said ?: "Сейчас нет выполняемых задач.", interruptible = true) { resumeListening() }
     }
 
@@ -820,7 +820,7 @@ class JarvisService : Service() {
         val decision = Interrupt.forNewTask(type, board.foreground())
         decision.cancel?.let { replaced ->
             board.cancel(replaced.id)
-            history.finish(replaced.id, "Cancelled")
+            history.finish(replaced.id, "Отменено")
             activeSession?.cancel()
             activeSession = null
             cancelAck()
@@ -997,7 +997,7 @@ class JarvisService : Service() {
         val tracked = board.get(id)
         board.finish(id, result0.success, result0.summary)
         if (!result0.success && via == "model") history.step(id, result0.summary)
-        history.finish(id, if (result0.success) "Completed" else "Failed")
+        history.finish(id, if (result0.success) "Завершено" else "Не выполнено")
         when {
             // Finished while the user moved on: say so when Jarvis is free, without taking over the conversation.
             tracked?.background == true -> { announceBackground(tracked.text, result0); return }
@@ -1010,7 +1010,7 @@ class JarvisService : Service() {
     }
 
     private fun announceBackground(text: String, result: AgentResult) {
-        val line = "Finished: ${result.summary}"
+        val line = "Готово: ${result.summary}"
         if (state == State.IDLE) say(line, interruptible = true) else backgroundDone.addLast(line)
         Log.i(TAG, "background task finished: ${text.length} chars")
     }
