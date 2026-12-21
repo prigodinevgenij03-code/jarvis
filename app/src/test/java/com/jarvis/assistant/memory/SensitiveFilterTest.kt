@@ -6,7 +6,7 @@ import org.junit.Test
 
 class SensitiveFilterTest {
     @Test fun englishSecretsAreRejected() {
-        for (text in listOf("remember my password", "my one time code", "card number is 1234", "secret key")) {
+        for (text in listOf("remember my password", "my one time code", "verification code 123456", "security code 4821", "one-time code", "card number is 1234", "secret key")) {
             assertTrue(text, SensitiveFilter.isSensitive(text))
         }
     }
