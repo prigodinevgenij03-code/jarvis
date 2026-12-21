@@ -133,6 +133,21 @@ class AppFlowTest {
     }
 
     @Test
+    fun personalNotesAndAppTipsAreEncryptedAtRest() {
+        settings.personalNotes = "my private note"
+        settings.appTips = "WhatsApp: private hint"
+        val stored = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        val notes = stored.getString("notes", "")!!
+        val tips = stored.getString("app_tips", "")!!
+        assertTrue(notes.startsWith("enc:v1:"))
+        assertTrue(tips.startsWith("enc:v1:"))
+        assertFalse(notes.contains("my private note"))
+        assertFalse(tips.contains("private hint"))
+        assertEquals("my private note", settings.personalNotes)
+        assertEquals("WhatsApp: private hint", settings.appTips)
+    }
+
+    @Test
     fun stalePlaintextLegacyKeysAreRemovedWhenProfilesAlreadyExist() {
         val prefs = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
         settings.saveProfile(ModelProfile(
