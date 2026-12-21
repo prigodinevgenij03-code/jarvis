@@ -282,19 +282,8 @@ class JarvisAccessibilityService : AccessibilityService() {
         val scrollable = readScreen().elements.values.firstOrNull { it.isScrollable }
         val action = if (direction in setOf("down", "right")) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         if (scrollable?.performAction(action) == true) return "Scrolled $direction."
-        // Some apps (feeds drawn by their own views) only respond to a finger: swipe in the middle of the screen.
-        val m = resources.displayMetrics
-        val cx = m.widthPixels / 2f
-        val cy = m.heightPixels / 2f
-        val dy = m.heightPixels * 0.3f
-        val dx = m.widthPixels * 0.35f
-        val ok = when (direction) {
-            "down" -> swipe(cx, cy + dy, cx, cy - dy, 350)
-            "up" -> swipe(cx, cy - dy, cx, cy + dy, 350)
-            "right" -> swipe(cx + dx, cy, cx - dx, cy, 350)
-            else -> swipe(cx - dx, cy, cx + dx, cy, 350)
-        }
-        return if (ok) "Swiped to scroll $direction." else "Scroll unavailable."
+        // Raw touch swipes are disabled because their effect cannot be reliably reviewed.
+        return "Scroll unavailable in this view; use the app's visible scroll controls."
     }
 
     fun pressKey(key: String): String {
@@ -376,8 +365,9 @@ class JarvisAccessibilityService : AccessibilityService() {
         val seen = readScreen()
         val matches = seen.elements.filterValues { (it.text ?: it.contentDescription)?.toString().equals(text, ignoreCase = true) }
         val id = matches.keys.singleOrNull() ?: return "Choose the control on your phone."
-        // The person said "tap <label>" themselves, which is their confirmation even for Send.
-        return tap(id, canAct, confirmed = true)
+        // A request to tap a control is not confirmation of the consequential action behind it.
+        // Sensitive controls still require the separate on-screen manual confirmation path.
+        return tap(id, canAct, confirmed = false)
     }
 
     companion object {
