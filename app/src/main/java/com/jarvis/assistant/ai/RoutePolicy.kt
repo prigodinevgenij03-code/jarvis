@@ -59,11 +59,14 @@ class StartThrottle(
 object RoutePolicy {
     private val CURRENT_INFO = Regex(
         """\b(news|weather|score|scores|price|prices|stock|stocks|today|tonight|tomorrow|yesterday|latest|current|currently|""" +
-            """right now|trending|result|results|aaj|kal|abhi|mausam|khabar|samachar|rate)\b""",
+            """right now|trending|result|results|rate|news|weather|today|tomorrow|""" +
+            """новости|погода|курс|цена|цены|сегодня|завтра|вчера|сейчас|последние|актуальн\w*|результат\w*)\b""",
     )
     private val COMPLEX = Regex(
         """\b(explain|why|how does|how do|write|code|translate|summari[sz]e|compare|essay|story|poem|""" +
-            """difference between|step by step|analy[sz]e|plan|recommend|samjhao|likho)\b""",
+            """difference between|step by step|analy[sz]e|plan|recommend|samjhao|likho|""" +
+            """объясни|почему|зачем|как работает|как устроен|напиши|составь|переведи|сравни|""" +
+            """проанализируй|подробно|пошагово|расскажи историю|разработай|спланируй)\b""",
     )
     private val HINGLISH = setOf(
         "hai", "hain", "kya", "kaise", "kaisa", "kyun", "kyu", "kaun", "kab", "kahan", "mujhe", "mera", "meri", "mere",
@@ -100,9 +103,13 @@ object RoutePolicy {
         val ordered = when (mode) {
             AiMode.OFFLINE -> local
             AiMode.ONLINE -> if (online) cloud + local else local.ifEmpty { cloud }
-            // Online, your cloud model answers everything, as in the first versions; the on-device model is the fallback.
-            // Sending short questions to it first made Jarvis load a 1 GB model on the phone and answer slower and worse.
-            AiMode.AUTO -> if (!online) local.ifEmpty { cloud } else cloud + local
+            // In AUTO, short everyday chat goes to the on-device model first to avoid cloud tokens.
+            // Complex/current-information requests and agent/tool workflows keep the stronger cloud model first.
+            AiMode.AUTO -> when {
+                !online -> local.ifEmpty { cloud }
+                kind == TaskKind.CHAT && preferLocalForChat(text) -> local + cloud
+                else -> cloud + local
+            }
         }
         if (breaker == null) return ordered
         // A tripped breaker only demotes a provider. If everything is tripped, all of them are still tried.
