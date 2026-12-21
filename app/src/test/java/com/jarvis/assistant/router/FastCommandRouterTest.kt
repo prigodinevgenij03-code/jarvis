@@ -159,6 +159,10 @@ class FastCommandRouterTest {
         assertEquals(FastCommand.SetMode(AiMode.ONLINE), p("go online"))
         assertEquals(FastCommand.SetMode(AiMode.AUTO), p("automatic mode"))
         assertNull(p("online"))
+        assertEquals(FastCommand.SetMode(AiMode.OFFLINE), p("автономный режим"))
+        assertEquals(FastCommand.SetMode(AiMode.OFFLINE), p("включи офлайн режим"))
+        assertEquals(FastCommand.SetMode(AiMode.ONLINE), p("переключись на онлайн"))
+        assertEquals(FastCommand.SetMode(AiMode.AUTO), p("автоматический режим"))
         // This build is Russian-only; language-change phrases must not switch recognition away from Russian.
         assertNull(p("hindi mode"))
         assertNull(p("english mode"))
