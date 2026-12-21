@@ -118,7 +118,7 @@
     <string name="lang_en">English · offline</string>
     <string name="lang_hi">Hindi / Hinglish · Google</string>
     <string name="lang_ru">Russian · Google</string>
-    <string name="lang_ru_hint">Russian speech recognition is unavailable offline in this build. Audio is sent to Android's selected speech service only when you explicitly enable external speech recognition. Otherwise, type commands. Russian replies use the phone’s system voice.</string>
+    <string name="lang_ru_hint">Russian speech recognition is unavailable offline in this build. Audio is sent to Android’s selected speech service only when you explicitly enable external speech recognition. Otherwise, type commands. Russian replies use the phone’s system voice.</string>
     <string name="runtime_unsupported">This build has no on-device runtime. The model in Termux or your cloud models are used instead.</string>
     <string name="runtime_downloading_percent">Downloading the on-device model: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">Downloading the on-device model… (%1$s)</string>
