@@ -255,10 +255,10 @@ class ArcReactorView @JvmOverloads constructor(
     private data class Palette(val light: Int, val main: Int, val deep: Int, val accent: Int)
 
     private companion object {
-        val OFF_PALETTE = Palette(0xFFB7C2D0.toInt(), 0xFF536274.toInt(), 0xFF1C2735.toInt(), 0xFF70849D.toInt())
-        val IDLE_PALETTE = Palette(0xFFE8FFFF.toInt(), 0xFF6ACDEB.toInt(), 0xFF14516D.toInt(), 0xFF68E3FF.toInt())
-        val LISTENING_PALETTE = Palette(0xFFE7FFFF.toInt(), 0xFF24C9F2.toInt(), 0xFF07517E.toInt(), 0xFF25DDFB.toInt())
-        val WORKING_PALETTE = Palette(0xFFFFF1C7.toInt(), 0xFFFFB347.toInt(), 0xFF754018.toInt(), 0xFFFFD166.toInt())
+        val OFF_PALETTE = Palette(0xFFC7C4DA.toInt(), 0xFF625F7D.toInt(), 0xFF242338.toInt(), 0xFF827EA8.toInt())
+        val IDLE_PALETTE = Palette(0xFFF0EFFF.toInt(), 0xFFA9A3F4.toInt(), 0xFF39345F.toInt(), 0xFFAAA6FF.toInt())
+        val LISTENING_PALETTE = Palette(0xFFEAFBFF.toInt(), 0xFF78CFF0.toInt(), 0xFF174B70.toInt(), 0xFF8BD8FF.toInt())
+        val WORKING_PALETTE = Palette(0xFFF7EFFF.toInt(), 0xFFBE9DF5.toInt(), 0xFF533B78.toInt(), 0xFFD0B2FF.toInt())
     }
 
     private fun withAlpha(color: Int, alpha: Int) = Color.argb(
