@@ -128,10 +128,10 @@ class ArcReactorView @JvmOverloads constructor(
         canvas.save()
         canvas.scale(breathe, breathe, cx, cy)
         if (mode == Mode.OFF) {
+            // Keep a dim base under the shader as a fallback on renderers that drop radial gradients.
             canvas.drawCircle(cx, cy, core * 1.02f, offBodyPaint)
-        } else {
-            canvas.drawCircle(cx, cy, core * 1.02f, spherePaint)
         }
+        canvas.drawCircle(cx, cy, core * 1.02f, spherePaint)
 
         // A crisp outer edge gives the orb a glass-lens silhouette.
         rimPaint.color = light
