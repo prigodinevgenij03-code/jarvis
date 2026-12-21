@@ -119,7 +119,7 @@ class PhoneAgent(
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
         val sessionStartedAt = android.os.SystemClock.elapsedRealtime()
-        val session = Llm.newSession(config, staticPrompt(compact, settings.confirmSensitive), toolSpecs(compact, canScreenshot))
+        val session = Llm.newSession(config, staticPrompt(compact, settings.confirmSensitive, settings.speechLanguage), toolSpecs(compact, canScreenshot))
         session.onStatus { host.status(it) }
         Log.i(TAG, "session_create=${android.os.SystemClock.elapsedRealtime() - sessionStartedAt}ms")
         host.attachSession(session)
@@ -333,13 +333,15 @@ class PhoneAgent(
          * The fixed system prompt. It never contains the date, notes or memories, so it is identical on every request
          * and the local server can keep it in its prompt cache. [onPhone] selects a shorter version for small models.
          */
-        fun staticPrompt(onPhone: Boolean, confirmSensitive: Boolean = true): String {
+        fun staticPrompt(onPhone: Boolean, confirmSensitive: Boolean = true, speechLanguage: String = "ru"): String {
+            val languageRule = ReplyLanguage.instruction(speechLanguage)
             val confirm = if (confirmSensitive) {
                 "- Before placing a call, or sending a message, email or post, use ask_user to confirm the recipient and the exact text in one short question. Continue only if the user agrees.\n"
             } else ""
             if (onPhone) {
                 return """
 You are Jarvis, an Android phone-control assistant. Do the user's spoken task with the tools, one action at a time.
+$languageRule
 - After every action you get a fresh numbered screen list. Use only the latest element ids.
 - Use open_app to launch apps. Use a search box instead of long scrolling.
 - Use ask_user before payments, purchases, deleting data or security changes, or if the target is unclear.
@@ -352,6 +354,7 @@ $confirm- To search, type into the search box with press_enter true.
             // The full instructions of the first versions, which navigated the phone well, with today's safety rules.
             return """
 You are Jarvis, a voice assistant that operates the user's Android phone on their behalf. The user gave you a spoken command; complete it by operating the phone like a person would.
+$languageRule
 
 How you see the phone: after every action you receive a fresh list of the on-screen elements, window by window (the app, and the keyboard, dialogs or notification shade when they are open). Each line looks like
   [12] Button "Send" desc="Send message" id=send {click}
