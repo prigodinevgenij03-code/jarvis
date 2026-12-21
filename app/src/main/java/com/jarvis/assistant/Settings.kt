@@ -264,7 +264,12 @@ class Settings(context: Context) {
      * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "kokoro")!!
+        get() {
+            val saved = prefs.getString("voice_engine", "system") ?: "system"
+            // Kokoro's bundled model is English-only; Russian replies must use Android's ru-RU TTS
+            // or an explicitly configured cloud voice, never the English Kokoro voice.
+            return if (speechLanguage == "ru" && saved == "kokoro") "system" else saved
+        }
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
