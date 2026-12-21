@@ -110,22 +110,27 @@ class SecureKeyStoreTest {
             )
         )
         settings.runtimeApiKey = "runtime-secret"
+        settings.appTips = "WhatsApp: do not show personal details on shared screens"
 
         val storedProfiles = preferences.getString("profiles", "[]").orEmpty()
         val storedVoice = preferences.getString("tts_openai_key", "").orEmpty()
         val storedRuntime = preferences.getString("runtime_key", "").orEmpty()
+        val storedTips = preferences.getString("app_tips", "").orEmpty()
 
-        for (secret in listOf("profile-secret", "voice-secret", "runtime-secret")) {
+        for (secret in listOf("profile-secret", "voice-secret", "runtime-secret", "personal details")) {
             assertFalse(storedProfiles.contains(secret))
             assertFalse(storedVoice.contains(secret))
             assertFalse(storedRuntime.contains(secret))
+            assertFalse(storedTips.contains(secret))
         }
         assertTrue(storedProfiles.contains("enc:v1:"))
         assertTrue(storedVoice.startsWith("enc:v1:"))
         assertTrue(storedRuntime.startsWith("enc:v1:"))
+        assertTrue(storedTips.startsWith("enc:v1:"))
         assertEquals("profile-secret", settings.profiles().single().apiKey)
         assertEquals("voice-secret", settings.cloudVoice("openai").apiKey)
         assertEquals("runtime-secret", settings.runtimeApiKey)
+        assertEquals("WhatsApp: do not show personal details on shared screens", settings.appTips)
     }
 
     @Test
