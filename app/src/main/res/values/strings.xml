@@ -100,6 +100,9 @@
     <string name="share_memory_cloud_hint">Off by default. When enabled, saved notes, answer preferences, app tips and related task history may be included in requests sent to remote AI models.</string>
     <string name="allow_screenshots_hint">Off by default. When enabled, screenshots may be sent to the selected AI provider. Captures are blocked when password, verification-code or payment details are detected or the screen cannot be inspected safely.</string>
     <string name="share_memory_cloud">Allow remote AI to use my saved context</string>
+    <string name="allow_external_speech">Allow external speech recognition</string>
+    <string name="allow_external_speech_hint">Off by default. When enabled, microphone audio is sent to Android's selected speech-recognition service (often Google), separately from your chosen AI API.</string>
+
     <string name="autostart_local_model">Start the on-phone model automatically</string>
     <string name="remember_tasks">Remember what tasks I have done</string>
     <string name="use_embedded_model">Use the on-device model built into Jarvis</string>
