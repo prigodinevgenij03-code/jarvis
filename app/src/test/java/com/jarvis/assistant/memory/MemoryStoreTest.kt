@@ -8,6 +8,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -260,5 +261,10 @@ class MemoryStoreTest {
         assertTrue(store.promptContext("biryani", toLocal = true, shareWithCloud = false).contains("biryani"))
         assertTrue(store.promptContext("biryani", toLocal = false, shareWithCloud = false).isEmpty())
         assertTrue(store.promptContext("biryani", toLocal = false, shareWithCloud = true).contains("biryani"))
+    }
+
+    @After
+    fun tearDown() {
+        SecureKeyStore.setKeyProviderForTests(null)
     }
 }
