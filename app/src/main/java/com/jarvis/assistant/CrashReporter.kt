@@ -19,7 +19,7 @@ object CrashReporter {
 
     // Crash messages and HTTP exceptions can contain credentials. Redact before persisting or sharing.
     private val secretAssignments = Regex(
-        """(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|authorization|x-goog-api-key|xi-api-key)\s*["']?\s*[:=]\s*["']?)([^"'\s,;&}]+)"""
+        """(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|authorization|x-goog-api-key|xi-api-key)\s*["']?\s*[:=]\s*["']?)(?:Bearer\s+)?([^"'\s,;&}]+)"""
     )
     private val bearer = Regex("""(?i)(\bBearer\s+)[A-Za-z0-9._~+/-]+=*""")
     private val knownKeyFormats = Regex("""\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,})\b""")
