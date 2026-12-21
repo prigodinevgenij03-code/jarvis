@@ -10,7 +10,7 @@ object SensitiveActions {
         (editable && !needsConfirmation(label)) || label.trim().lowercase() in navigationLabels
 
     private val SENSITIVE = Regex(
-        """^\s*(send|call|dial|post|tweet|publish|share|reply|pay|transfer|place order|buy now|confirm payment|delete|submit)\b""",
+        """\b(send|call|dial|post|tweet|publish|share|reply|pay|transfer|place order|buy now|confirm payment|delete|submit)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val affirmative = setOf("yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "confirmed",
