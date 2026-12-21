@@ -19,6 +19,7 @@ import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.runtime.RuntimeSocketFactory
 import com.jarvis.assistant.service.JarvisService
 import com.jarvis.assistant.tasks.TaskControl
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -37,6 +38,10 @@ class PrivacyBoundaryTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val settings = Settings(app)
     private val memory = MemoryStore.get(app)
+
+    @After fun clearTestCredentialKey() {
+        SecureKeyStore.setKeyProviderForTests(null)
+    }
 
     @Before fun reset() {
         TestCredentialKey.install()
