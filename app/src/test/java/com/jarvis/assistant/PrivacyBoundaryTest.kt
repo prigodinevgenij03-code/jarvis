@@ -20,6 +20,7 @@ import com.jarvis.assistant.runtime.RuntimeSocketFactory
 import com.jarvis.assistant.service.JarvisService
 import com.jarvis.assistant.tasks.TaskControl
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -188,5 +189,9 @@ class PrivacyBoundaryTest {
         assertThrows(IOException::class.java) {
             factory.createSocket().connect(InetSocketAddress.createUnresolved("localhost", 80), 500)
         }
+    }
+
+    @After fun tearDown() {
+        SecureKeyStore.setKeyProviderForTests(null)
     }
 }
