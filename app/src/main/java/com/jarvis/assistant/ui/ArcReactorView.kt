@@ -132,8 +132,10 @@ class ArcReactorView @JvmOverloads constructor(
             // A restrained tint on top of the shader keeps the inactive glass visible on software renderers
             // that fail to rasterize radial gradients, while retaining the shader's depth when supported.
             offBodyPaint.shader = null
-            offBodyPaint.color = 0xFF242338.toInt()
-            offBodyPaint.alpha = 88
+            // Use an opaque fallback on software renderers; the radial shader can be transparent
+            // in Robolectric and on devices without the expected gradient implementation.
+            offBodyPaint.color = 0xFF34334F.toInt()
+            offBodyPaint.alpha = 255
             offBodyPaint.style = Paint.Style.FILL
             canvas.drawCircle(cx, cy, core * 0.96f, offBodyPaint)
         }
