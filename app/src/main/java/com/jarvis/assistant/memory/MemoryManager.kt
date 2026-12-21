@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
 import android.util.Log
+import com.jarvis.assistant.SecureKeyStore
 
 data class MemoryItem(
     val id: Long,
@@ -35,7 +36,11 @@ data class CorrectionItem(
  */
 class MemoryManager(context: Context) {
 
-    private val helper = JarvisDatabaseHelper(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val helper = JarvisDatabaseHelper(appContext)
+
+    private fun encrypt(value: String) = SecureKeyStore.encrypt(appContext, value)
+    private fun decrypt(value: String) = if (!value.startsWith("enc:v1:")) value else runCatching { SecureKeyStore.decrypt(appContext, value) }.getOrDefault("")
 
     // In-memory cache for ultra-fast lookup (<1ms) on the voice execution path
     @Volatile private var cachedAliases = mutableMapOf<String, String>()
@@ -53,16 +58,16 @@ class MemoryManager(context: Context) {
 
             db.rawQuery("SELECT trigger_phrase, target_name FROM aliases", null).use { cursor ->
                 while (cursor.moveToNext()) {
-                    val trigger = cursor.getString(0).lowercase().trim()
-                    val target = cursor.getString(1).trim()
+                    val trigger = decrypt(cursor.getString(0)).lowercase().trim()
+                    val target = decrypt(cursor.getString(1)).trim()
                     aliases[trigger] = target
                 }
             }
 
             db.rawQuery("SELECT original_phrase, corrected_action FROM command_corrections", null).use { cursor ->
                 while (cursor.moveToNext()) {
-                    val orig = cursor.getString(0).lowercase().trim()
-                    val action = cursor.getString(1).trim()
+                    val orig = decrypt(cursor.getString(0)).lowercase().trim()
+                    val action = decrypt(cursor.getString(1)).trim()
                     corrections[orig] = action
                 }
             }
@@ -93,8 +98,18 @@ class MemoryManager(context: Context) {
                 put("confidence", 1.0f)
                 put("updated_at", now)
             }
-            val updated = db.update("memories", cv, "category = ? AND LOWER(key_text) = ?", arrayOf(category, key.lowercase()))
-            if (updated == 0) {
+            val existingId = db.rawQuery("SELECT id, category, key_text FROM memories", null).use { cursor ->
+                var found: Long? = null
+                while (cursor.moveToNext() && found == null) {
+                    if (cursor.getString(1) == category && decrypt(cursor.getString(2)).equals(key, ignoreCase = true)) found = cursor.getLong(0)
+                }
+                found
+            }
+            cv.put("key_text", encrypt(key))
+            cv.put("value_text", encrypt(value))
+            if (existingId != null) {
+                db.update("memories", cv, "id = ?", arrayOf(existingId.toString()))
+            } else {
                 cv.put("created_at", now)
                 db.insert("memories", null, cv)
             }
@@ -109,12 +124,16 @@ class MemoryManager(context: Context) {
             val cleanTarget = target.trim()
             val db = helper.writableDatabase
             val cv = ContentValues().apply {
-                put("trigger_phrase", cleanTrigger)
-                put("target_name", cleanTarget)
+                put("trigger_phrase", encrypt(cleanTrigger))
+                put("target_name", encrypt(cleanTarget))
                 put("alias_type", type)
                 put("created_at", System.currentTimeMillis())
             }
-            db.insertWithOnConflict("aliases", null, cv, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+            val oldIds = db.rawQuery("SELECT id, trigger_phrase FROM aliases", null).use { cursor ->
+                buildList { while (cursor.moveToNext()) if (decrypt(cursor.getString(1)).equals(cleanTrigger, true)) add(cursor.getLong(0)) }
+            }
+            oldIds.forEach { db.delete("aliases", "id = ?", arrayOf(it.toString())) }
+            db.insert("aliases", null, cv)
             cachedAliases[cleanTrigger] = cleanTarget
         } catch (e: Exception) {
             Log.e(TAG, "saveAlias failed", e)
@@ -128,25 +147,28 @@ class MemoryManager(context: Context) {
             val db = helper.writableDatabase
             val now = System.currentTimeMillis()
 
-            db.rawQuery("SELECT id, usage_count FROM command_corrections WHERE original_phrase = ?", arrayOf(cleanPhrase)).use { cursor ->
-                if (cursor.moveToNext()) {
-                    val id = cursor.getLong(0)
-                    val count = cursor.getInt(1) + 1
-                    val cv = ContentValues().apply {
-                        put("corrected_action", cleanAction)
-                        put("usage_count", count)
-                        put("updated_at", now)
-                    }
-                    db.update("command_corrections", cv, "id = ?", arrayOf(id.toString()))
-                } else {
-                    val cv = ContentValues().apply {
-                        put("original_phrase", cleanPhrase)
-                        put("corrected_action", cleanAction)
-                        put("usage_count", 1)
-                        put("updated_at", now)
-                    }
-                    db.insert("command_corrections", null, cv)
+            val existing = db.rawQuery("SELECT id, original_phrase, usage_count FROM command_corrections", null).use { cursor ->
+                var found: Pair<Long, Int>? = null
+                while (cursor.moveToNext() && found == null) {
+                    if (decrypt(cursor.getString(1)).equals(cleanPhrase, true)) found = cursor.getLong(0) to cursor.getInt(2)
                 }
+                found
+            }
+            if (existing != null) {
+                val cv = ContentValues().apply {
+                    put("corrected_action", encrypt(cleanAction))
+                    put("usage_count", existing.second + 1)
+                    put("updated_at", now)
+                }
+                db.update("command_corrections", cv, "id = ?", arrayOf(existing.first.toString()))
+            } else {
+                val cv = ContentValues().apply {
+                    put("original_phrase", encrypt(cleanPhrase))
+                    put("corrected_action", encrypt(cleanAction))
+                    put("usage_count", 1)
+                    put("updated_at", now)
+                }
+                db.insert("command_corrections", null, cv)
             }
             cachedCorrections[cleanPhrase] = cleanAction
         } catch (e: Exception) {
@@ -178,8 +200,8 @@ class MemoryManager(context: Context) {
                     list += MemoryItem(
                         id = cursor.getLong(0),
                         category = cursor.getString(1),
-                        key = cursor.getString(2),
-                        value = cursor.getString(3),
+                        key = decrypt(cursor.getString(2)),
+                        value = decrypt(cursor.getString(3)),
                         confidence = cursor.getFloat(4),
                         createdAt = cursor.getLong(5),
                         updatedAt = cursor.getLong(6)
@@ -200,8 +222,8 @@ class MemoryManager(context: Context) {
                 while (cursor.moveToNext()) {
                     list += AliasItem(
                         id = cursor.getLong(0),
-                        trigger = cursor.getString(1),
-                        target = cursor.getString(2),
+                        trigger = decrypt(cursor.getString(1)),
+                        target = decrypt(cursor.getString(2)),
                         type = cursor.getString(3)
                     )
                 }
@@ -224,7 +246,12 @@ class MemoryManager(context: Context) {
         return try {
             val q = trigger.lowercase().trim()
             cachedAliases.remove(q)
-            helper.writableDatabase.delete("aliases", "LOWER(trigger_phrase) = ?", arrayOf(q)) > 0
+            val db = helper.writableDatabase
+            val ids = db.rawQuery("SELECT id, trigger_phrase FROM aliases", null).use { cursor ->
+                buildList { while (cursor.moveToNext()) if (decrypt(cursor.getString(1)).equals(q, true)) add(cursor.getLong(0)) }
+            }
+            ids.forEach { db.delete("aliases", "id = ?", arrayOf(it.toString())) }
+            ids.isNotEmpty()
         } catch (e: Exception) {
             false
         }

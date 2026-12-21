@@ -1,5 +1,7 @@
 package com.jarvis.assistant.contacts
 
+import android.annotation.SuppressLint
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -51,11 +53,15 @@ class ContactResolver(context: Context) {
         return byId.map { (id, v) -> ContactEntry(id, v.first, v.second) }
     }
 
-    /** True while a phone call is in progress. Needs the phone-state permission; false if it cannot be read. */
-    fun inCall(): Boolean = try {
-        app.getSystemService(TelecomManager::class.java)?.isInCall == true
-    } catch (_: SecurityException) {
-        false
+    /** Optional confirmation of call state. The app deliberately does not request READ_PHONE_STATE. */
+    @SuppressLint("MissingPermission") // The runtime permission is intentionally optional and is checked before this API is used.
+    fun inCall(): Boolean {
+        if (!hasPhoneStatePermission()) return false
+        return try {
+            app.getSystemService(TelecomManager::class.java)?.isInCall == true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun digits(s: String) = s.filter { it.isDigit() }.takeLast(10)

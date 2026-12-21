@@ -38,7 +38,8 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
     /** Called once per frame while the island is visible, to refresh live content. */
     var onFrame: (() -> Unit)? = null
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2141420.toInt() }
+    private val glassRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x665B587A }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shape = Path()
@@ -82,6 +83,9 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
         radiusNow = radius + swell
         shape.addRoundRect(rect, radiusNow, radiusNow, Path.Direction.CW)
         canvas.drawPath(shape, fill)
+        // A quiet glass rim remains visible even when Jarvis is not speaking.
+        glassRim.strokeWidth = 1f * density
+        canvas.drawPath(shape, glassRim)
 
         canvas.save()
         canvas.clipPath(shape)

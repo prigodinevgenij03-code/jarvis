@@ -41,14 +41,14 @@ object AssistantSection {
 
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
-        langChips.addChoice(context.getString(R.string.lang_en), "en")
-        langChips.addChoice(context.getString(R.string.lang_hi), "hi")
-        langChips.select(settings.speechLanguage)
-        langHint.setText(langText(settings.speechLanguage))
+        // This build is intentionally Russian-only: no hidden switch to English or Hindi recognition.
+        langChips.addChoice(context.getString(R.string.lang_ru), "ru")
+        langChips.select("ru")
+        langHint.setText(langText("ru"))
         langChips.setOnCheckedStateChangeListener { _, _ ->
-            val lang = langChips.selectedTag ?: "en"
-            settings.speechLanguage = lang
-            langHint.setText(langText(lang))
+            settings.speechLanguage = "ru"
+            langChips.select("ru")
+            langHint.setText(langText("ru"))
         }
 
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
@@ -58,6 +58,11 @@ object AssistantSection {
         view.findViewById<MaterialSwitch>(R.id.shareMemorySwitch).apply {
             isChecked = settings.shareMemoryWithCloud
             setOnCheckedChangeListener { _, checked -> settings.shareMemoryWithCloud = checked }
+        }
+
+        view.findViewById<MaterialSwitch>(R.id.googleSpeechSwitch).apply {
+            isChecked = settings.allowGoogleSpeechRecognition
+            setOnCheckedChangeListener { _, checked -> settings.allowGoogleSpeechRecognition = checked }
         }
         view.findViewById<MaterialSwitch>(R.id.autoStartSwitch).apply {
             isChecked = settings.localServerAutoStart
@@ -87,7 +92,7 @@ object AssistantSection {
         val runtime = EmbeddedRuntime.get(context)
         runtimeButton.setOnClickListener {
             if (runtime.status.phase == EmbeddedRuntime.Phase.DOWNLOADING) runtime.cancelDownload()
-            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile || true) // the user pressed the button
+            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile) // respect the explicit mobile-data preference
             view.postDelayed({ showRuntime(runtime, runtimeStatus, runtimeButton) }, 600)
         }
         // While this page is open, keep the download/runtime line up to date.
@@ -151,6 +156,9 @@ object AssistantSection {
         AiMode.OFFLINE -> R.string.mode_offline_hint
     }
 
-    private fun langText(lang: String) =
-        if (lang == "hi") R.string.lang_hi_hint else R.string.lang_en_hint
+    private fun langText(lang: String) = when (lang) {
+        "hi" -> R.string.lang_hi_hint
+        "ru" -> R.string.lang_ru_hint
+        else -> R.string.lang_en_hint
+    }
 }

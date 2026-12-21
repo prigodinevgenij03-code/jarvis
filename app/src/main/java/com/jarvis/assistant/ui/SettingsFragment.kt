@@ -16,10 +16,8 @@ import com.jarvis.assistant.ai.Endpoints
 import androidx.fragment.app.Fragment
 import com.jarvis.assistant.CLOUD_VOICES
 import com.jarvis.assistant.CloudVoiceConfig
-import com.jarvis.assistant.KOKORO_VOICES
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.databinding.FragmentSettingsBinding
-import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.voice.Speaker
 
 class SettingsFragment : Fragment() {
@@ -37,24 +35,17 @@ class SettingsFragment : Fragment() {
         val activity = requireActivity()
 
         // Voice
-        ui.engineChips.addChoice(getString(R.string.engine_kokoro), "kokoro")
+        // The bundled Kokoro model is English-only. Russian speech uses Android ru-RU TTS
+        // or a cloud voice explicitly configured by the user.
         ui.engineChips.addChoice(getString(R.string.engine_system), "system")
         CLOUD_VOICES.forEach { ui.engineChips.addChoice(it.name, it.id) }
         ui.engineChips.select(settings.voiceEngine)
         ui.engineChips.setOnCheckedStateChangeListener { _, _ ->
             saveCloudFields()
-            settings.voiceEngine = ui.engineChips.selectedTag ?: "kokoro"
+            settings.voiceEngine = ui.engineChips.selectedTag ?: "system"
             showVoiceSection()
         }
-        refreshers += Setup.bindRows(activity, ui.kokoroRow, listOf(Setup.Item.VOICE))
-        KOKORO_VOICES.forEach { ui.voiceChips.addChoice("${it.name} · ${if (it.accent.startsWith("British")) "UK" else "US"}", it.sid.toString()) }
-        ui.voiceChips.select(settings.kokoroSpeaker.toString())
-        ui.voiceChips.setOnCheckedStateChangeListener { _, _ ->
-            ui.voiceChips.selectedTag?.toIntOrNull()?.let {
-                settings.kokoroSpeaker = it
-                Kokoro.prerender(requireContext(), it, settings.voiceSpeed)
-            }
-        }
+        ui.kokoroSection.visibility = View.GONE
         ui.speed.value = settings.voiceSpeed.coerceIn(0.7f, 1.5f).let { (Math.round(it * 20) / 20f) }
         ui.speedLabel.text = speedText(ui.speed.value)
         ui.speed.addOnChangeListener { _, v, _ ->
@@ -106,13 +97,14 @@ class SettingsFragment : Fragment() {
         runCatching {
             refreshers += AssistantSection.attach(requireContext(), settings, ui.scroll.getChildAt(0) as ViewGroup)
         }.onFailure { android.util.Log.e("Settings", "could not add the Assistant section", it) }
+        ui.root.applyGlassPressFeedbackToButtons()
         return ui.root
     }
 
     private fun editWakePhrase() {
         val field = EditText(requireContext()).apply {
             setSingleLine()
-            hint = "Hey Computer"
+            hint = "Например, Привет, Джарвис"
             setText(settings.customWakePhrase)
         }
         val dialog = AlertDialog.Builder(requireContext())
@@ -136,7 +128,6 @@ class SettingsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        Kokoro.warmUp(requireContext()) // so Preview responds quickly
         Downloads.listen(onDownload)
         refreshers.forEach { it() }
     }
@@ -145,7 +136,6 @@ class SettingsFragment : Fragment() {
         super.onPause()
         Downloads.unlisten(onDownload)
         if (_ui == null) return
-        if (settings.voiceEngine == "kokoro") Kokoro.prerender(requireContext(), settings.kokoroSpeaker, settings.voiceSpeed)
         saveCloudFields()
         settings.personalNotes = ui.notes.text.toString()
         settings.appTips = ui.appTips.text.toString()
@@ -165,7 +155,9 @@ class SettingsFragment : Fragment() {
 
     private fun showVoiceSection() {
         val engine = settings.voiceEngine
-        ui.kokoroSection.visibility = if (engine == "kokoro") View.VISIBLE else View.GONE
+        ui.kokoroSection.visibility = View.GONE
+        ui.speed.visibility = if (engine == "system") View.GONE else View.VISIBLE
+        ui.speedLabel.visibility = if (engine == "system") View.GONE else View.VISIBLE
         val preset = CLOUD_VOICES.firstOrNull { it.id == engine }
         ui.cloudSection.visibility = if (preset != null) View.VISIBLE else View.GONE
         ui.voiceError.visibility = View.GONE
@@ -204,30 +196,17 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), getString(R.string.add_key_first, cloud.name), Toast.LENGTH_SHORT).show()
             return
         }
-        if (settings.voiceEngine == "kokoro" && !Kokoro.isInstalled(requireContext())) {
-            Toast.makeText(requireContext(), getString(R.string.kokoro_not_downloaded), Toast.LENGTH_SHORT).show()
-        }
-        val voice = when {
-            cloud != null -> "${cloud.name}"
-            else -> KOKORO_VOICES.firstOrNull { it.sid == settings.kokoroSpeaker }?.name ?: "Jarvis"
-        }
         ui.previewButton.isEnabled = false
         ui.previewButton.text = getString(R.string.speaking_ellipsis)
         val speaker = preview ?: Speaker(requireContext()).also { preview = it }
-        speaker.speak("Good evening. This is the $voice voice. All systems are online and ready when you are.") {
+        speaker.speak("Добрый вечер. Это голос Джарвиса. Все системы готовы к работе.") {
             _ui?.let {
                 it.previewButton.isEnabled = true
                 it.previewButton.setText(R.string.preview_voice)
-                // If the voice had a problem, say so here rather than failing silently.
+                // Show a clear diagnostic if the selected Russian-capable voice is unavailable.
                 val error = speaker.lastError
-                // A voice that can't keep up with its own speech has to pause; say why.
-                val factor = Kokoro.realTimeFactor?.takeIf { cloud == null && error == null && settings.voiceEngine == "kokoro" && it > 1.1f }
-                it.voiceError.visibility = if (error != null || factor != null) View.VISIBLE else View.GONE
-                it.voiceError.text = when {
-                    factor != null -> it.root.context.getString(R.string.kokoro_slow, factor)
-                    cloud != null -> it.root.context.getString(R.string.played_backup, error)
-                    else -> it.root.context.getString(R.string.kokoro_problem, error)
-                }
+                it.voiceError.visibility = if (error != null) View.VISIBLE else View.GONE
+                it.voiceError.text = error.orEmpty()
             }
         }
     }

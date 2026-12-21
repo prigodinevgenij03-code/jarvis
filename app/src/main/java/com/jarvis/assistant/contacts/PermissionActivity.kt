@@ -28,11 +28,10 @@ class PermissionActivity : Activity() {
         private const val EXTRA_PERMISSIONS = "permissions"
         private const val REQUEST = 41
 
-        /** Contacts to find the person, call to place the call, phone state to confirm that the call started. */
+        /** Only the permissions needed to find contacts and initiate a user-requested call. */
         val DEFAULT_PERMISSIONS = arrayOf(
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE,
-            Manifest.permission.READ_PHONE_STATE,
         )
 
         fun intent(context: Context): Intent = Intent(context, PermissionActivity::class.java)

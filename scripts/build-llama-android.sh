@@ -5,7 +5,7 @@
 # and CMAKE_BUILD_PARALLEL_LEVEL can override the defaults.
 set -euo pipefail
 
-REF="${LLAMA_CPP_REF:-b12099}"
+REF="${LLAMA_CPP_REF:-bee23322f1baa3d2dd16b8339bed6aff4a8eb663}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${LLAMA_WORK_DIR:-$ROOT/build/llama-android}"
 NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}}"
@@ -13,11 +13,21 @@ if [[ ! -f "$NDK/build/cmake/android.toolchain.cmake" ]]; then
   echo "Set ANDROID_NDK_HOME to an installed Android NDK." >&2
   exit 2
 fi
-if [[ $# == 0 ]]; then set -- arm64-v8a armeabi-v7a x86_64; fi
+if [[ $# == 0 ]]; then set -- arm64-v8a; fi
 
-mkdir -p "$WORK"
+mkdir -p "$WORK/llama.cpp"
 if [[ ! -d "$WORK/llama.cpp/.git" ]]; then
-  git clone --depth 1 --branch "$REF" https://github.com/ggml-org/llama.cpp.git "$WORK/llama.cpp"
+  git -C "$WORK/llama.cpp" init
+  git -C "$WORK/llama.cpp" remote add origin https://github.com/ggml-org/llama.cpp.git
+fi
+git -C "$WORK/llama.cpp" remote set-url origin https://github.com/ggml-org/llama.cpp.git
+git -C "$WORK/llama.cpp" fetch --depth 1 origin "$REF"
+git -C "$WORK/llama.cpp" checkout --detach FETCH_HEAD
+git -C "$WORK/llama.cpp" clean -ffdqx
+ACTUAL_REF="$(git -C "$WORK/llama.cpp" rev-parse HEAD)"
+if [[ "$ACTUAL_REF" != "$REF" ]]; then
+  echo "llama.cpp source mismatch: expected $REF, got $ACTUAL_REF" >&2
+  exit 3
 fi
 
 build_abi() (

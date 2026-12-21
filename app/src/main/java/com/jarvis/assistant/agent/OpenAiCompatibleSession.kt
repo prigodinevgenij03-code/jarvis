@@ -100,8 +100,9 @@ class OpenAiCompatibleSession(
                 val text = resp.body?.string().orEmpty()
                 val bodyReadAt = SystemClock.elapsedRealtime()
                 if (!resp.isSuccessful) {
+                    // Provider error bodies can echo request data; keep them out of Logcat and user-facing errors.
                     Log.e("JarvisAPI", "HTTP ${resp.code} from ${config.preset.label}")
-                    throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${text.take(500)}")
+                    throw IOException("HTTP ${resp.code} from ${config.preset.label}.")
                 }
                 val parsed = JSONObject(text)
                 val parsedAt = SystemClock.elapsedRealtime()
@@ -178,9 +179,9 @@ class OpenAiCompatibleSession(
         try {
             execute(stream = true).use { resp ->
                 if (!resp.isSuccessful) {
-                    val err = resp.body?.string().orEmpty()
-                    Log.e("JarvisAPI", "HTTP ${resp.code}: $err")
-                    throw IOException("HTTP ${resp.code} from ${config.preset.label}: ${err.take(500)}")
+                    // Do not log or surface raw provider responses: they may contain private request details.
+                    Log.e("JarvisAPI", "HTTP ${resp.code} from ${config.preset.label}")
+                    throw IOException("HTTP ${resp.code} from ${config.preset.label}.")
                 }
                 val reader = (resp.body ?: throw IOException("Empty response")).byteStream().bufferedReader()
                 while (true) {

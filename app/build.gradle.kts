@@ -22,8 +22,9 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = true
+            // Target device: modern 64-bit ARM. Omitting other ABIs shortens the native build and APK size.
+            include("arm64-v8a")
+            isUniversalApk = false
         }
     }
 
@@ -123,7 +124,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.1")
     // Claude (official Anthropic Java SDK)
     implementation("com.anthropic:anthropic-java:2.34.0")
     // Kokoro voice, "Hey Jarvis" and offline speech recognition: the official sherpa-onnx Android build,
@@ -134,5 +135,5 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
     testImplementation("androidx.test:core:1.6.1")
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.1")
 }

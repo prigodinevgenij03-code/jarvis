@@ -19,7 +19,6 @@
     <!-- "Call Rahul": find the contact, place the call, and confirm the call started -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <!-- Lets open_app see every launchable app on Android 11+ -->
     <queries>
@@ -43,11 +42,16 @@
     <application
         android:name=".JarvisApp"
         android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:usesCleartextTraffic="false"
         android:label="Jarvis"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.Jarvis">
+        <meta-data
+            android:name="autoStoreLocales"
+            android:value="true" />
 
         <activity
             android:name=".ui.MainActivity"
@@ -101,7 +105,7 @@
         <service
             android:name=".accessibility.JarvisAccessibilityService"
             android:exported="true"
-            android:label="Jarvis phone control"
+            android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
@@ -113,7 +117,7 @@
 
         <receiver
             android:name=".service.BootReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>

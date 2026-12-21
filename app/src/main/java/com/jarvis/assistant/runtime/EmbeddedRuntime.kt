@@ -99,15 +99,15 @@ class EmbeddedRuntime private constructor(context: Context) {
      */
     fun startDownloadIfNeeded(allowMobileData: Boolean) {
         if (hasModel()) { if (status.phase == Phase.NO_MODEL) set(Status(Phase.STOPPED)); return }
-        if (!Connectivity.isOnline(app)) { set(Status(Phase.NO_MODEL, "Connect to the internet to download the on-device model.")); return }
+        if (!Connectivity.isOnline(app)) { set(Status(Phase.NO_MODEL, "Подключитесь к интернету, чтобы скачать локальную модель Qwen.")); return }
         if (!allowMobileData && Connectivity.isMetered(app)) {
-            set(Status(Phase.NO_MODEL, "The on-device model (about 1 GB) will download on Wi-Fi, or allow mobile data in Settings."))
+            set(Status(Phase.NO_MODEL, "Модель Qwen весит около 1 ГБ. Подключитесь к Wi-Fi или разрешите загрузку через мобильную сеть в настройках."))
             return
         }
         if (!downloadRunning.compareAndSet(false, true)) return
         Thread({
             try {
-                downloadNow()
+                downloadNow(allowMobileData)
             } finally {
                 downloadRunning.set(false)
             }
@@ -118,24 +118,42 @@ class EmbeddedRuntime private constructor(context: Context) {
         downloader?.cancel()
     }
 
-    private fun downloadNow() {
-        var lastReason = "unknown"
+    private fun downloadNow(allowMobileData: Boolean) {
+        var lastReason = "Не удалось скачать локальную модель Qwen. Повторите попытку позже."
         for (url in RuntimeConfig.MODEL_URLS) {
-            val d = GgufDownloader(url, modelFile())
+            val d = GgufDownloader(url, modelFile(), expectedSha256 = RuntimeConfig.MODEL_SHA256)
             downloader = d
             var lastPct = -1
+            var pausedForMeteredNetwork = false
             val result = d.download(
                 onProgress = { done, total ->
-                    val pct = if (total > 0) (done * 100 / total).toInt() else -1
-                    if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Downloading the on-device model", pct)) }
+                    if (!allowMobileData && Connectivity.isMetered(app)) {
+                        pausedForMeteredNetwork = true
+                        d.cancel()
+                    } else {
+                        val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                        if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Скачиваю локальную модель Qwen", pct)) }
+                    }
                 },
-                onPhase = { p -> set(Status(Phase.DOWNLOADING, p, lastPct)) },
+                onPhase = { p ->
+                    if (p == "Downloading" && !allowMobileData && Connectivity.isMetered(app)) {
+                        pausedForMeteredNetwork = true
+                        d.cancel()
+                    }
+                    set(Status(Phase.DOWNLOADING, downloadPhaseRu(p), lastPct))
+                },
             )
             when (result) {
                 is GgufDownloader.Result.Ok -> { set(Status(Phase.STOPPED)); return }
-                GgufDownloader.Result.Cancelled -> { set(Status(Phase.NO_MODEL, "Download paused. It will resume where it stopped.")); return }
+                GgufDownloader.Result.Cancelled -> {
+                    val message = if (pausedForMeteredNetwork)
+                        "Загрузка приостановлена: сеть стала тарифицируемой. Подключитесь к Wi-Fi или разрешите загрузку через мобильную сеть в настройках."
+                    else "Загрузка приостановлена. При следующей попытке она продолжится с того же места."
+                    set(Status(Phase.NO_MODEL, message))
+                    return
+                }
                 is GgufDownloader.Result.Failed -> {
-                    lastReason = result.reason
+                    lastReason = downloadFailureRu(result.reason)
                     Log.w(TAG, "download from one source failed: ${result.reason}")
                     if (!result.retryable) break // storage and file-system problems are the same for every source
                 }
@@ -144,18 +162,38 @@ class EmbeddedRuntime private constructor(context: Context) {
         set(Status(Phase.NO_MODEL, lastReason))
     }
 
+    private fun downloadPhaseRu(phase: String): String = when (phase) {
+        "Checking the download" -> "Проверяю источник загрузки"
+        "Downloading" -> "Скачиваю модель Qwen"
+        "Connection lost, retrying" -> "Соединение прервано. Повторяю попытку"
+        "Verifying" -> "Проверяю целостность модели"
+        else -> "Подготавливаю локальную модель Qwen"
+    }
+
+    private fun downloadFailureRu(reason: String): String = when {
+        reason.contains("storage", ignoreCase = true) || reason.contains("space", ignoreCase = true) ->
+            "Недостаточно свободного места для загрузки локальной модели Qwen."
+        reason.contains("checksum", ignoreCase = true) || reason.contains("corrupted", ignoreCase = true) ->
+            "Контрольная сумма модели не совпала. Повторите загрузку."
+        reason.contains("size", ignoreCase = true) ->
+            "Скачанный файл модели имеет неверный размер."
+        reason.contains("reach", ignoreCase = true) || reason.contains("connection", ignoreCase = true) ->
+            "Не удалось подключиться к серверу загрузки модели."
+        else -> "Не удалось скачать локальную модель Qwen. Проверьте подключение и свободное место."
+    }
+
     // ---- running the server ----
 
     /** True once the server answers. Starts it (and waits up to [timeoutMs]) if it is not running. */
     fun ensureRunning(timeoutMs: Long = START_WAIT_MS): Boolean {
         touch()
         if (health() == ServerHealth.State.OK) { if (status.phase != Phase.RUNNING) set(Status(Phase.RUNNING)); return true }
-        val bin = binary() ?: run { set(Status(Phase.NO_BINARY, "This build has no on-device runtime.")); return false }
+        val bin = binary() ?: run { set(Status(Phase.NO_BINARY, "В этой сборке отсутствует встроенный движок локальной модели.")); return false }
         if (!hasModel()) { set(Status(Phase.NO_MODEL, status.detail)); return false }
         val child = synchronized(lock) {
             if (owners.isEmpty()) return false
             if (RuntimePolicy.giveUp(crashes)) {
-                set(Status(Phase.FAILED, "The on-device model keeps crashing. See ${logFile().name} in the app's files."))
+                set(Status(Phase.FAILED, "Локальная модель Qwen несколько раз завершила работу. Попробуйте перезапустить Джарвиса."))
                 return false
             }
             process?.takeIf { it.isAlive } ?: spawn(bin) ?: return false
@@ -181,7 +219,7 @@ class EmbeddedRuntime private constructor(context: Context) {
     }
 
     private fun spawn(bin: File): Process? {
-        set(Status(Phase.STARTING, "Starting the on-device model"))
+        set(Status(Phase.STARTING, "Запускаю локальную модель Qwen"))
         socketFile?.delete()
         val socket = File(app.filesDir, "model-${UUID.randomUUID()}.sock")
         val cmd = listOf(bin.path) + RuntimeConfig.args(
@@ -199,7 +237,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "could not start the on-device runtime", e)
             crashes++
-            set(Status(Phase.FAILED, "Could not start the on-device model: ${e.message}"))
+            set(Status(Phase.FAILED, "Не удалось запустить локальную модель Qwen. Проверьте свободную память и повторите попытку."))
             null
         }
     }
@@ -219,7 +257,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                 }
                 if (process?.isAlive != true) {
                     crashes++
-                    set(Status(Phase.FAILED, "The on-device model stopped while starting. ${lastLogLine()}"))
+                    set(Status(Phase.FAILED, "Локальная модель Qwen остановилась во время запуска. Попробуйте ещё раз."))
                     return false
                 }
                 Thread.sleep(300)
@@ -227,7 +265,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         }
-        set(Status(Phase.STARTING, "Still loading the model…"))
+        set(Status(Phase.STARTING, "Локальная модель Qwen ещё загружается…"))
         return false
     }
 
@@ -249,7 +287,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                         RuntimePolicy.Action.KILL_HUNG -> { Log.w(TAG, "server not answering: restarting it"); p?.destroyForcibly(); failedChecks = 0 }
                         RuntimePolicy.Action.RESTART -> {
                             crashes++
-                            if (RuntimePolicy.giveUp(crashes)) { set(Status(Phase.FAILED, "The on-device model keeps crashing.")); return@Thread }
+                            if (RuntimePolicy.giveUp(crashes)) { set(Status(Phase.FAILED, "Локальная модель Qwen постоянно завершает работу. Попробуйте позже.")); return@Thread }
                             Log.w(TAG, "server exited: restarting (crash $crashes)")
                             Thread.sleep(RuntimePolicy.restartDelayMs(crashes))
                             synchronized(lock) {

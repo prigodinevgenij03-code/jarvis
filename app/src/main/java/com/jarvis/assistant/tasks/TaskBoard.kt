@@ -25,9 +25,9 @@ class TrackedTask(val id: Int, val text: String, val type: TaskType, val started
 data class CancelOutcome(val task: TrackedTask, val wasRunning: Boolean) {
     /** What can honestly be said about the cancel. Nothing is claimed to be undone. */
     fun message(): String = when {
-        !wasRunning -> "That was already finished."
-        task.irreversibleDone -> "I stopped the rest, but part of it was already done and I can't undo that."
-        else -> "Cancelled."
+        !wasRunning -> "Эта задача уже завершена."
+        task.irreversibleDone -> "Остановил оставшуюся часть, но часть действий уже выполнена и её нельзя отменить."
+        else -> "Задача отменена."
     }
 }
 
@@ -45,7 +45,7 @@ class TaskBoard(private val now: () -> Long, private val keep: Int = 50) {
 
     @Synchronized fun get(id: Int): TrackedTask? = tasks.lastOrNull { it.id == id }
 
-    /** The task the user is waiting on: the newest running CHAT or PHONE task that is not in the background. */
+    /** The task the user is waiting on: the newest running CHAT or PHONE task that is not в фоновом режиме. */
     @Synchronized
     fun foreground(): TrackedTask? = tasks.lastOrNull { it.running && !it.background && it.type != TaskType.INSTANT }
 
@@ -104,10 +104,10 @@ class TaskBoard(private val now: () -> Long, private val keep: Int = 50) {
     @Synchronized
     fun describeRunning(): String {
         val r = tasks.filter { it.running }
-        if (r.isEmpty()) return "Nothing is running right now."
+        if (r.isEmpty()) return "Сейчас нет выполняемых задач."
         return r.joinToString(" ") { t ->
-            val where = if (t.background) "in the background" else "now"
-            "I'm working on \"${t.text.take(60)}\" $where."
+            val where = if (t.background) "в фоновом режиме" else "сейчас"
+            "Выполняю задачу «${t.text.take(60)}» $where."
         }
     }
 
@@ -120,7 +120,7 @@ object Interrupt {
 
     fun forNewTask(newType: TaskType, foreground: TrackedTask?): Decision = when {
         newType == TaskType.INSTANT || foreground == null -> Decision(null, null)
-        foreground.irreversibleDone -> Decision(foreground, "Part of the earlier task was already done, and I can't undo that.")
+        foreground.irreversibleDone -> Decision(foreground, "Предыдущая задача уже частично выполнена, и эти действия нельзя отменить.")
         else -> Decision(foreground, null)
     }
 }
@@ -137,10 +137,23 @@ sealed interface TaskControl {
         private val CANCEL_THEN = Regex("""^\W*(?:please\s+)?(?:cancel|stop|abort|drop|never\s?mind|rehne\s+do|rehne\s+de|chhodo|chodo)(?:\s+(?:that|it|this))?(?:\s+(?:task|request|command|action))?[\s,.;:-]+(?:and\s+|then\s+|aur\s+)?(.+?)\W*$""", OPT)
         private val BACKGROUND = Regex("""^\W*(?:please\s+)?(?:(?:put|run|do|keep|move|send|leave)(?:\s+(?:that|it|this))?(?:\s+task)?\s+(?:in|to|into|on)\s+(?:the\s+)?background|background\s+(?:it|that|this)|(?:isko|usko|ise|use)?\s*background\s+(?:me|mein)\s+(?:daal\s+do|chalao|chalne\s+do|rakho))(?:[\s,.;:-]+(?:and\s+|then\s+|aur\s+)?(.+?))?\W*$""", OPT)
         private val STATUS = Regex("""^\W*(?:what(?:'s| is| are)?\s+(?:you\s+doing|running|happening)|what\s+are\s+you\s+working\s+on|any\s+tasks?\s+running|task\s+status|status\s+of\s+(?:the\s+)?task|kya\s+kar\s+rahe\s+ho)\W*$""", OPT)
+        private val RU_CANCEL = Regex("""^(?:пожалуйста\s+)?(?:отмени|отменить|останови|остановить|прекрати|прекратить|хватит|стоп)(?:\s+(?:эту\s+задачу|эту\s+команду|это|эту|этот|его|задачу|задание|команду))?$""", OPT)
+        private val RU_CANCEL_THEN = Regex("""^(?:пожалуйста\s+)?(?:отмени|останови|прекрати)(?:\s+(?:эту\s+задачу|эту\s+команду|это|эту|этот|его|задачу|задание|команду))?[\s,.;:-]+(?:и\s+)?(.+)$""", OPT)
+        private val RU_BACKGROUND = Regex("""^(?:перенеси|переведи|оставь|выполняй)\s+(?:это\s+)?(?:в\s+фон(?:е)?|в\s+фоновом\s+режиме)(?:[\s,.;:-]+и\s+(.+))?$""", OPT)
+        private val RU_STATUS = Regex("""^(?:что\s+(?:ты\s+)?(?:сейчас\s+)?делаешь|что\s+выполняется|какие\s+задачи\s+выполняются|статус\s+задачи|есть\s+ли\s+активные\s+задачи)$""", OPT)
+        private fun trimEdgePunctuation(value: String) = value.trim().trim { !it.isLetterOrDigit() }
 
         fun parse(raw: String): TaskControl? {
             val text = raw.trim()
             if (text.isEmpty()) return null
+            val russian = trimEdgePunctuation(text)
+            RU_BACKGROUND.matchEntire(russian)?.let { return Background(it.groupValues[1].trim().ifEmpty { null }) }
+            if (RU_STATUS.matches(russian)) return Status
+            if (RU_CANCEL.matches(russian)) return Cancel(null)
+            RU_CANCEL_THEN.matchEntire(russian)?.let { match ->
+                val rest = match.groupValues[1].trim()
+                if (rest.isNotEmpty()) return Cancel(rest)
+            }
             BACKGROUND.matchEntire(text)?.let { return Background(it.groupValues[1].trim().ifEmpty { null }) }
             if (STATUS.matches(text)) return Status
             if (CANCEL.matches(text)) return Cancel(null)

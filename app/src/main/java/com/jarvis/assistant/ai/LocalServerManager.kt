@@ -68,7 +68,7 @@ class LocalServerManager(context: Context, private val settings: Settings) {
         if (h == ServerHealth.State.OK) return true
         if (h == ServerHealth.State.DOWN) requestStart()
         if (hasAlternative) return false
-        status("Starting my local model…")
+        status("Запускаю локальную модель…")
         val deadline = SystemClock.elapsedRealtime() + START_WAIT_MS
         try {
             while (SystemClock.elapsedRealtime() < deadline) {
@@ -84,12 +84,12 @@ class LocalServerManager(context: Context, private val settings: Settings) {
 
     /** One sentence for the user about why the local model is not available. */
     fun explainFailure(): String = when (lastStart) {
-        StartResult.NO_TERMUX -> "Termux isn't installed, so I can't start the local model."
-        StartResult.NO_PERMISSION -> "Jarvis needs the Termux 'run commands' permission to start the local model."
-        StartResult.DISABLED -> "The local model isn't running and auto-start is off."
+        StartResult.NO_TERMUX -> "Приложение Termux не установлено, поэтому я не могу запустить локальную модель."
+        StartResult.NO_PERMISSION -> "Разрешите Джарвису запускать команды через Termux, чтобы использовать локальную модель."
+        StartResult.DISABLED -> "Локальная модель не запущена, а её автоматический запуск отключён в настройках."
         StartResult.FAILED, StartResult.SENT, StartResult.THROTTLED ->
-            "The local model didn't start. Run the Termux setup once, as described in the install notes."
-        null -> "The local model isn't running."
+            "Не удалось запустить локальную модель. Проверьте настройку Termux и путь к стартовому скрипту."
+        null -> "Локальная модель не запущена."
     }
 
     companion object {

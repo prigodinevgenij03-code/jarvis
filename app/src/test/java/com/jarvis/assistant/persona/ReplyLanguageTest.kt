@@ -23,11 +23,21 @@ class ReplyLanguageTest {
     }
 
     @Test
-    fun chatPromptAsksForEnglishInBothModes() {
+    fun russianModeListensAndRepliesInRussian() {
+        assertEquals("ru-RU", ReplyLanguage.recognizerTag("ru", Locale.US))
+        val instruction = ReplyLanguage.instruction("ru")
+        assertTrue(instruction.contains("always communicate with the user in natural Russian using Cyrillic"))
+        assertTrue(instruction.contains("Do not use English acknowledgements"))
+        assertFalse(instruction.contains("Let me check"))
+    }
+
+    @Test
+    fun chatPromptStaysRussianRegardlessOfLegacyLanguageArguments() {
         val en = JarvisService.chatPrompt("en")
         val hi = JarvisService.chatPrompt("hi")
-        assertTrue(en.contains("Always answer in English"))
-        assertTrue(hi.contains("always answer in English"))
-        assertFalse(en.contains("Hindi or Hinglish."))
+        assertTrue(en.contains("always communicate with the user in natural Russian using Cyrillic"))
+        assertTrue(hi.contains("always communicate with the user in natural Russian using Cyrillic"))
+        assertFalse(en.contains("Always answer in English"))
+        assertFalse(hi.contains("Hindi or Hinglish."))
     }
 }

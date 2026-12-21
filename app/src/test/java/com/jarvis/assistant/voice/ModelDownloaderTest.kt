@@ -45,6 +45,26 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun computesSha256ForDownloadedArchive() {
+        val sample = tmp.newFile("checksum.txt").apply { writeText("hello") }
+        assertEquals("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", ModelDownloader.sha256(sample))
+    }
+
+    @Test
+    fun onlyArchiveWithMatchingVerificationMarkerIsInstalled() {
+        val dir = tmp.newFolder("verified-model")
+        dir.resolve("encoder.onnx").writeText("model")
+        val expected = "a".repeat(64)
+
+        assertFalse(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), expected))
+        dir.resolve(ModelDownloader.VERIFIED_MARKER).writeText(expected)
+        assertTrue(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), expected))
+        assertFalse(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), "b".repeat(64)))
+        dir.resolve("encoder.onnx").delete()
+        assertFalse(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), expected))
+    }
+
+    @Test
     fun rejectsPathTraversal() {
         val archive = tarBz2("top/../../evil.txt" to "x")
         val target = File(tmp.root, "kokoro").apply { mkdirs(); resolve("keep.txt").writeText("keep") }

@@ -14,6 +14,19 @@ import org.robolectric.annotation.Config
 class MemoryLabelsTest {
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
 
+
+    @Test @Config(qualifiers = "ru")
+    fun taskHistoryStepsAreTranslatedIntoRussian() {
+        assertEquals("Команда получена.", MemoryLabels.word(ctx, "Received the command."))
+        assertEquals("Запущено управление телефоном через Custom.", MemoryLabels.word(ctx, "Started phone control with Custom."))
+        assertEquals("Открыто приложение: Instagram.", MemoryLabels.word(ctx, "Opened Instagram."))
+    }
+
+    @Test @Config(qualifiers = "hi")
+    fun taskHistoryStepsAreTranslatedIntoHindi() {
+        assertEquals("कमांड मिल गया।", MemoryLabels.word(ctx, "Received the command."))
+    }
+
     @Test @Config(qualifiers = "hi")
     fun storedEnglishLabelsAreShownInHindi() {
         val task = MemoryStore.Item(MemoryStore.Kind.TASK, 1, "open maps", "Completed · 23/11/2026 08:00")

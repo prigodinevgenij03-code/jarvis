@@ -23,6 +23,7 @@ class ModelsFragment : Fragment() {
         ui.addButton.setOnClickListener { startActivity(Intent(requireContext(), ModelEditActivity::class.java)) }
         ui.fallbackSwitch.isChecked = settings.fallbackEnabled
         ui.fallbackSwitch.setOnCheckedChangeListener { _, v -> settings.fallbackEnabled = v }
+        ui.root.applyGlassPressFeedbackToButtons()
         return ui.root
     }
 
@@ -56,6 +57,7 @@ class ModelsFragment : Fragment() {
                 settings.primaryId = profile.id
                 render()
             }
+            row.star.applyGlassPressFeedback()
             row.card.setOnClickListener {
                 startActivity(Intent(ctx, ModelEditActivity::class.java).putExtra(ModelEditActivity.EXTRA_ID, profile.id))
             }

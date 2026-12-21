@@ -8,6 +8,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.TestCredentialKey
 import com.jarvis.assistant.ModelProfile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,6 +31,7 @@ class AppFlowTest {
 
     @Before
     fun setUp() {
+        TestCredentialKey.install()
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         settings = Settings(ctx)
     }
@@ -128,6 +130,22 @@ class AppFlowTest {
         val names = settings.profiles().map { it.providerId }
         assertEquals(listOf("anthropic", "lmstudio"), names)
         assertEquals("lmstudio", settings.primary()?.providerId)
+    }
+
+    @Test
+    fun stalePlaintextLegacyKeysAreRemovedWhenProfilesAlreadyExist() {
+        val prefs = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        settings.saveProfile(ModelProfile(
+            name = "Claude", providerId = "anthropic",
+            baseUrl = "https://api.anthropic.com", apiKey = "sk-current", model = "claude",
+        ))
+        prefs.edit().putString("p.anthropic.key", "sk-legacy").commit()
+
+        assertEquals("sk-current", settings.profiles().single().apiKey)
+        assertFalse("legacy plaintext key is removed", prefs.contains("p.anthropic.key"))
+        val storedProfiles = prefs.getString("profiles", "[]")!!
+        assertFalse("profile key is not stored in plaintext", storedProfiles.contains("sk-current"))
+        assertTrue("profile key is encrypted", storedProfiles.contains("enc:v1:"))
     }
 
     @Test

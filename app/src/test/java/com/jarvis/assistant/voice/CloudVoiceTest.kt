@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.CloudVoiceConfig
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.TestCredentialKey
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -33,6 +34,7 @@ class CloudVoiceTest {
 
     @Before
     fun setUp() {
+        TestCredentialKey.install()
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         server.start()
     }
@@ -130,7 +132,7 @@ class CloudVoiceTest {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"Incorrect API key provided"}}"""))
         val (done, failed) = speak(CloudVoiceConfig("openai", "wrong", "gpt-4o-mini-tts", "onyx", com.jarvis.assistant.CLOUD_VOICES.first { it.id == "openai" }.defaultBaseUrl))
         assertFalse(done)
-        assertTrue(failed!!, "check the API key" in failed && "Incorrect API key" in failed)
+        assertEquals("OpenAI: проверьте API-ключ и права доступа.", failed)
     }
 
     @Test
@@ -145,7 +147,7 @@ class CloudVoiceTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1600))
 
         assertEquals(1, failures.size)
-        assertTrue(failures.single().contains("didn't send audio"))
+        assertTrue(failures.single().contains("не начал передавать аудио"))
         assertEquals(voice.lastError, failures.single())
         // A fresh request can use the worker immediately after cancellation.
         server.enqueue(MockResponse().setBody(pcm()))
@@ -161,7 +163,7 @@ class CloudVoiceTest {
         server.enqueue(MockResponse().setBody(Buffer().writeByte(1)))
         val (done, error) = speak(CloudVoiceConfig("custom", "", "tts-1", "alloy", url()))
         assertFalse(done)
-        assertTrue(error.orEmpty().contains("returned no audio"))
+        assertTrue(error.orEmpty().contains("не вернул аудиоданные"))
     }
 
     @Test
@@ -203,10 +205,12 @@ class CloudVoiceTest {
         waitFor { org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance() != null }
         val tts = org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance()!!
         shadowOf(tts).onInitListener.onInit(android.speech.tts.TextToSpeech.SUCCESS)
-        waitFor { shadowOf(tts).lastSpokenText != null }
-        assertEquals("Hello there.", shadowOf(tts).lastSpokenText)
         waitFor { done }
-        assertTrue("finishes once the backup voice is done", done)
+        // Robolectric has no installed ru-RU engine; Jarvis must report the missing Russian voice
+        // and finish the callback rather than silently speaking English.
+        assertNull(shadowOf(tts).lastSpokenText)
+        assertTrue("finishes even when no Russian system voice is installed", done)
+        assertTrue("reports the missing local voice", speaker.playbackFailed)
     }
 
     @Test

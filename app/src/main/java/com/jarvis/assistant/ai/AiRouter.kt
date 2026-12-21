@@ -47,7 +47,7 @@ class AiRouter(
     override fun ready(profile: ModelProfile, hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         if (profile.runtimeClient != null) return builtinReady(hasAlternative, status)
         if (settings.aiMode == AiMode.OFFLINE || !Endpoints.secure(profile.toConfig().baseUrl)) {
-            status("This model needs a trusted HTTPS address and an online mode.")
+            status("Для облачных и сетевых моделей требуется HTTPS. Обычный HTTP разрешён только для localhost или 127.0.0.1.")
             return false
         }
         if (!Endpoints.isLoopback(profile.baseUrl)) return true
@@ -68,14 +68,13 @@ class AiRouter(
         val rt = runtime ?: return false
         if (!rt.hasModel()) {
             if (settings.aiMode == AiMode.OFFLINE) {
-                status("Download the on-device model in Settings to use Offline mode.")
+                status("Скачайте локальную модель в настройках, чтобы использовать автономный режим.")
                 return false
             }
-            // Only download it unasked when it is the only brain Jarvis has; as a fallback it waits until it is wanted.
-            if (!hasCloudModel()) {
-                rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
-                status(rt.status.detail.ifBlank { "The on-device model is still downloading." })
-            }
+            // The user enabled the embedded model: prepare it on Wi-Fi even when the API is configured as fallback.
+            // Mobile data remains blocked unless the separate mobile-download setting is enabled.
+            rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
+            status(rt.status.detail.ifBlank { "Подготавливаю локальную модель Qwen. Пока она загружается, доступен подключённый API." })
             return false
         }
         if (rt.health() == ServerHealth.State.OK) { rt.touch(); return true }
@@ -87,7 +86,7 @@ class AiRouter(
             }
             return false
         }
-        status("Starting my on-device model…")
+        status("Запускаю локальную модель…")
         return rt.ensureRunning()
     }
 
