@@ -33,7 +33,7 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
     /** Whether the current speech can report its loudness (everything except Android's voice). */
     @Volatile private var measurable = false
 
-    val usingKokoro get() = settings.voiceEngine == "kokoro" && kokoroReady
+    val usingKokoro get() = settings.speechLanguage != "ru" && settings.voiceEngine == "kokoro" && kokoroReady
 
     private val kokoroReady get() = Kokoro.isInstalled(app) && !Kokoro.failed
 
@@ -106,7 +106,7 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
      * meanwhile. Only Kokoro uses this; the other voices start quickly enough without it.
      */
     fun prepare(text: String) {
-        if (cloudConfig() == null && kokoroReady && settings.voiceEngine != "system") {
+        if (settings.speechLanguage != "ru" && cloudConfig() == null && kokoroReady && settings.voiceEngine != "system") {
             Kokoro.prepare(app, text, settings.kokoroSpeaker, settings.voiceSpeed)
         }
     }
