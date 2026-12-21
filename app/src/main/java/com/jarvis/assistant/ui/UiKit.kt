@@ -64,3 +64,14 @@ fun View.applyGlassPressFeedback() {
         false
     }
 }
+
+
+/** Apply the same press treatment to Material and platform buttons inside a screen. */
+fun View.applyGlassPressFeedbackToButtons() {
+    if (this is com.google.android.material.button.MaterialButton || this is android.widget.Button) {
+        applyGlassPressFeedback()
+    }
+    if (this is android.view.ViewGroup) {
+        for (index in 0 until childCount) getChildAt(index).applyGlassPressFeedbackToButtons()
+    }
+}
