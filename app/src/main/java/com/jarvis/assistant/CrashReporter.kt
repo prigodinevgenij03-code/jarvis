@@ -72,20 +72,20 @@ object CrashReporter {
     internal fun redact(report: String): String {
         var safe = report
         safe = safe.replace(
-            Regex("""(?i)(authorization\\s*[:=]\\s*(?:bearer|basic)\\s+)[^\\s,;]+"""),
+            Regex("""(?i)(authorization\s*[:=]\s*(?:bearer|basic)\s+)[^\s,;]+"""),
             "$1[REDACTED]",
         )
         safe = safe.replace(
-            Regex("""(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\\s*[:=]\\s*)["']?[^\\s"',;]+"""),
+            Regex("""(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\s*[:=]\s*)["']?[^\s"',;]+"""),
             "$1[REDACTED]",
         )
         safe = safe.replace(
-            Regex("""(?i)\\b(?:sk-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,})\\b"""),
+            Regex("""(?i)\b(?:sk-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,})\b"""),
             "[REDACTED]",
         )
-        safe = safe.replace(Regex("""(?i)(https?://)[^/@\\s:]+:[^/@\\s]+@"""), "$1[REDACTED]@")
+        safe = safe.replace(Regex("""(?i)(https?://)[^/@\s:]+:[^/@\s]+@"""), "$1[REDACTED]@")
         safe = safe.replace(
-            Regex("""(?i)([?&](?:key|api_key|token|access_token|password|secret)=)[^&\\s]+"""),
+            Regex("""(?i)([?&](?:key|api_key|token|access_token|password|secret)=)[^&\s]+"""),
             "$1[REDACTED]",
         )
         return safe
