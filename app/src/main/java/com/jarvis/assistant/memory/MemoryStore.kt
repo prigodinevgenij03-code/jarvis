@@ -64,7 +64,9 @@ class MemoryStore private constructor(context: Context) :
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
+        db.execSQL("PRAGMA secure_delete = ON")
     }
 
     override fun onOpen(db: SQLiteDatabase) {
