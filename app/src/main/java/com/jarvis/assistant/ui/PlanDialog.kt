@@ -30,7 +30,7 @@ class PlanDialog : DialogFragment() {
         val plan = ViewModelProvider(requireActivity())[ShareDraft::class.java].plan
         if (plan == null) {
             // A process restart clears the private draft.
-            return AlertDialog.Builder(context).setMessage(R.string.plan_reopen).setPositiveButton(android.R.string.ok, null).create()
+            return AlertDialog.Builder(context).setMessage(R.string.plan_reopen).setPositiveButton(R.string.done, null).create()
         }
         val ui = DialogMessagePlanBinding.inflate(layoutInflater)
         val locale = resources.configuration.locales[0]
