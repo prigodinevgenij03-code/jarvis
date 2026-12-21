@@ -26,13 +26,13 @@ object ModelDownloader {
         .readTimeout(60, TimeUnit.SECONDS)
         .build()
 
-    /** The "Hey Jarvis" keyword model: a 17 MB download, of which only ~5 MB of int8 files are kept. */
+    /** Optional English keyword model for user-defined English wake phrases (about 17 MB). */
     fun downloadWakeWord(context: Context, progress: (Int) -> Unit) {
         download(context, WakeModel.URL, WakeModel.dir(context), progress, ::openTarBz2, WAKE_SHA256)
         prune(WakeModel.dir(context), WakeModel.KEEP_FILES)
     }
 
-    /** Offline speech recognition for commands (57 MB download). */
+    /** Russian offline speech recognition and wake phrase detection (about 123 MB archive, 138 MB unpacked). */
     fun downloadSpeech(context: Context, progress: (Int) -> Unit) {
         download(context, SpeechModel.URL, SpeechModel.dir(context), progress, ::openTarBz2, SPEECH_SHA256)
         prune(SpeechModel.dir(context), SpeechModel.KEEP_FILES)
