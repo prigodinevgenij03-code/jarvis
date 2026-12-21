@@ -368,7 +368,6 @@ class JarvisService : Service() {
             text.startsWith("On-device model: running") -> "Локальная модель запущена."
             text.startsWith("On-device model: starting") -> "Запускаю локальную модель…"
             text.startsWith("On-device model: installed") -> "Локальная модель установлена."
-            text.startsWith("Say \"") -> "Скажите «" + text.removePrefix("Say \"").removeSuffix("\"") + "»"
             text.startsWith("Opened ") && text.endsWith(".") -> "Открыл " + withoutPeriod(text.removePrefix("Opened ")) + "."
             text.startsWith("Opening ") && text.endsWith("…") -> "Открываю " + text.removePrefix("Opening ").removeSuffix("…") + "…"
             text.startsWith("I couldn't open ") && text.endsWith(".") -> "Не удалось открыть " + withoutPeriod(text.removePrefix("I couldn't open ")) + "."
@@ -1319,7 +1318,8 @@ class JarvisService : Service() {
     private fun update(message: String) {
         val text = localizeSpeech(if (locked) "Unlock to view Jarvis" else message)
         status = text
-        if (state == State.WORKING && !text.startsWith("Working on:")) island { it.status(text) }
+        val workingPrefix = if (settings.speechLanguage == "ru") "Выполняю:" else "Working on:"
+        if (state == State.WORKING && !text.startsWith(workingPrefix)) island { it.status(text) }
         phase = when (state) {
             State.IDLE -> Phase.IDLE
             State.LISTENING_COMMAND -> Phase.LISTENING
