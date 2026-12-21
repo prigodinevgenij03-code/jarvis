@@ -3,6 +3,7 @@ package com.jarvis.assistant.memory
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.TestCredentialKey
+import com.jarvis.assistant.SecureKeyStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
