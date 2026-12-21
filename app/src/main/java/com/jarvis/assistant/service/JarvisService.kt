@@ -353,7 +353,12 @@ class JarvisService : Service() {
             main.postDelayed({ voice.muted = false; then() }, if (bargeIn) 0L else 150L)
         }
         island { it.speaking(text) { speaker.level() } }
-        speaker.speak(text) { if (id == speechId) finishSpeech() }
+        speaker.speak(text) {
+            if (speaker.playbackFailed && settings.speechLanguage == "ru") {
+                update(getString(R.string.voice_system_problem))
+            }
+            if (id == speechId) finishSpeech()
+        }
     }
 
     private fun finishSpeech() {
@@ -447,7 +452,8 @@ class JarvisService : Service() {
         } else if (settings.aiMode == AiMode.OFFLINE || locked) {
             state = State.IDLE
             resumeListening()
-            update("Unlock Jarvis and type your command, or install offline English recognition.")
+            update(if (settings.speechLanguage == "ru") getString(R.string.offline_ru_asr_unavailable)
+                else "Unlock Jarvis and type your command, or install offline English recognition.")
         } else {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
@@ -461,7 +467,7 @@ class JarvisService : Service() {
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
     private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
 
-    /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
+    /** English can use the offline recognizer; Hindi and Russian use Android's online recognizer. */
     private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
 
     private fun googleLanguage(): String = ReplyLanguage.recognizerTag(settings.speechLanguage)
