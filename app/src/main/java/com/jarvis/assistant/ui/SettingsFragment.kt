@@ -202,16 +202,10 @@ class SettingsFragment : Fragment() {
             _ui?.let {
                 it.previewButton.isEnabled = true
                 it.previewButton.setText(R.string.preview_voice)
-                // If the voice had a problem, say so here rather than failing silently.
+                // Show a clear diagnostic if the selected Russian-capable voice is unavailable.
                 val error = speaker.lastError
-                // A voice that can't keep up with its own speech has to pause; say why.
-                val factor = Kokoro.realTimeFactor?.takeIf { cloud == null && error == null && settings.voiceEngine == "kokoro" && it > 1.1f }
-                it.voiceError.visibility = if (error != null || factor != null) View.VISIBLE else View.GONE
-                it.voiceError.text = when {
-                    factor != null -> it.root.context.getString(R.string.kokoro_slow, factor)
-                    cloud != null -> it.root.context.getString(R.string.played_backup, error)
-                    else -> it.root.context.getString(R.string.kokoro_problem, error)
-                }
+                it.voiceError.visibility = if (error != null) View.VISIBLE else View.GONE
+                it.voiceError.text = error.orEmpty()
             }
         }
     }
