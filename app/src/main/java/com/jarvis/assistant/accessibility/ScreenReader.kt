@@ -44,8 +44,11 @@ object ScreenReader {
         for ((w, root, private) in roots) {
             val title = redactValue(w.title, editable = false)?.takeIf { it.isNotBlank() } ?: root.packageName?.toString().orEmpty()
             out.append("-- ${windowType(w.type)} window: $title --\n")
-            if (private) { out.append("(private: this window has a password field, so its contents are not shown)\n"); continue }
-            walk(root, 0, elements, out, screen, maxElements)
+            if (private) { out.append("(private: this window has a password or sensitive value, so its contents are not shown)\n"); continue }
+            // Some apps repeat editable text in a parent node's label or content description.
+            // Collect local-only values first so those duplicates are hidden too.
+            val editableValues = collectEditableValues(root)
+            walk(root, 0, elements, out, screen, maxElements, editableValues)
         }
         if (elements.size >= maxElements) out.append("(more elements not shown; scroll or use look_at_screen)\n")
         return ScreenSnapshot(out.toString(), elements, foreground, app?.first?.id)
@@ -66,15 +69,16 @@ object ScreenReader {
         out: StringBuilder,
         screen: Rect,
         maxElements: Int,
+        editableValues: Set<String>,
     ) {
         if (depth >= 60 || elements.size >= maxElements || !node.isVisibleToUser || sensitive(node)) return
         val bounds = Rect().also { node.getBoundsInScreen(it) }
         if (!Rect.intersects(bounds, screen)) return
 
         // Never send values from editable fields to the model. Their labels and hints remain available for navigation.
-        val text = redactValue(node.text, editable = node.isEditable)
-        val desc = redactValue(node.contentDescription, editable = node.isEditable)
-        val hint = redactValue(node.hintText, editable = false)
+        val text = redactValue(node.text, editable = node.isEditable, hiddenValues = editableValues)
+        val desc = redactValue(node.contentDescription, editable = node.isEditable, hiddenValues = editableValues)
+        val hint = redactValue(node.hintText, editable = false, hiddenValues = editableValues)
         val interesting = node.isClickable || node.isLongClickable || node.isEditable || node.isScrollable ||
             node.isCheckable || !text.isNullOrBlank() || !desc.isNullOrBlank()
 
@@ -104,20 +108,40 @@ object ScreenReader {
         }
         for (i in 0 until node.childCount) {
             val child = node.getChild(i) ?: continue
-            walk(child, childDepth, elements, out, screen, maxElements)
+            walk(child, childDepth, elements, out, screen, maxElements, editableValues)
         }
     }
 
     private fun String.clean() = replace('\n', ' ').trim().let { if (it.length > MAX_TEXT) it.take(MAX_TEXT) + "…" else it }
 
     /** Redacts private-looking values before the snapshot is sent to any model. */
-    internal fun redactValue(value: CharSequence?, editable: Boolean): String? {
+    internal fun redactValue(
+        value: CharSequence?,
+        editable: Boolean,
+        hiddenValues: Set<String> = emptySet(),
+    ): String? {
         val text = value?.toString()?.clean()?.takeIf { it.isNotBlank() } ?: return null
         return when {
             editable -> "[field contents hidden]"
+            hiddenValues.any { it.length >= 3 && text.contains(it, ignoreCase = true) } -> "[field contents hidden]"
             SensitiveFilter.isSensitiveScreenText(text) -> "[private text hidden]"
             else -> text
         }
+    }
+
+    /** Values remain in memory only for this capture and are never included in the model prompt. */
+    private fun collectEditableValues(root: AccessibilityNodeInfo): Set<String> {
+        val values = LinkedHashSet<String>()
+        val pending = ArrayDeque<AccessibilityNodeInfo>()
+        pending.add(root)
+        var visited = 0
+        while (pending.isNotEmpty() && visited < MAX_INSPECTED) {
+            val node = pending.removeLast()
+            visited++
+            if (node.isEditable) node.text?.toString()?.clean()?.takeIf { it.length >= 3 }?.let(values::add)
+            for (i in 0 until node.childCount) node.getChild(i)?.let(pending::add)
+        }
+        return values
     }
 
     private fun sensitive(node: AccessibilityNodeInfo): Boolean {
