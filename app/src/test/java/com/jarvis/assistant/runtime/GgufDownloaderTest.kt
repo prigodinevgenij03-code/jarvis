@@ -42,15 +42,20 @@ class GgufDownloaderTest {
                 if (linkedSha != null) out.write("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$linkedSha\"\r\n".toByteArray())
                 out.write("\r\n".toByteArray()); out.flush(); return
             }
-            val from = headers["range"]?.substringAfter("bytes=")?.substringBefore('-')?.toLongOrNull() ?: 0L
-            val slice = data.copyOfRange(from.toInt(), data.size)
-            val status = if (from > 0) "206 Partial Content" else "200 OK"
+            val rangeHeader = headers["range"]
+            val from = rangeHeader?.substringAfter("bytes=")?.substringBefore('-')?.toLongOrNull() ?: 0L
+            val requestedEnd = rangeHeader?.substringAfter('-')?.toLongOrNull()
+            val end = requestedEnd?.coerceAtMost(data.size.toLong() - 1) ?: (data.size.toLong() - 1)
+            val slice = data.copyOfRange(from.toInt(), (end + 1).toInt())
+            val status = if (rangeHeader != null) "206 Partial Content" else "200 OK"
             val sb = StringBuilder("HTTP/1.1 $status\r\nContent-Length: ${slice.size}\r\nConnection: close\r\n")
-            if (from > 0) sb.append("Content-Range: bytes $from-${data.size - 1}/${data.size}\r\n")
+            if (rangeHeader != null) sb.append("Content-Range: bytes $from-$end/${data.size}\r\n")
             if (linkedSha != null && !redirect) sb.append("X-Linked-Size: ${data.size}\r\nX-Linked-ETag: \"$linkedSha\"\r\n")
             sb.append("\r\n")
             out.write(sb.toString().toByteArray())
             if (method == "HEAD") { out.flush(); return }
+            // The one-byte metadata probe must not count as a model download attempt.
+            if (rangeHeader == "bytes=0-0") { out.write(slice); out.flush(); return }
             gets++
             if (gets == 1 && cutFirstGetAfter >= 0) { out.write(slice, 0, cutFirstGetAfter.toInt()); out.flush(); return }
             out.write(slice); out.flush()
@@ -100,7 +105,7 @@ class GgufDownloaderTest {
             val r = downloader("${srv.base}/model.gguf", File(dir, "m.gguf")).download()
             assertTrue(r.toString(), r is GgufDownloader.Result.Ok)
             assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
-            val ranged = srv.requests.filter { it.startsWith("GET") && "bytes=" in it }
+            val ranged = srv.requests.filter { it.startsWith("GET") && "bytes=" in it && !it.endsWith("bytes=0-0") }
             assertTrue("expected a resumed Range request, got ${srv.requests}", ranged.isNotEmpty())
             assertTrue(ranged.first().substringAfter("bytes=").substringBefore('-').toLong() in 1..body.size.toLong())
         } finally { srv.close() }
@@ -122,7 +127,7 @@ class GgufDownloaderTest {
             val r = downloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { 10_000L }).download()
             assertTrue(r.toString(), r is GgufDownloader.Result.Failed && !(r as GgufDownloader.Result.Failed).retryable)
             assertTrue((r as GgufDownloader.Result.Failed).reason.contains("storage"))
-            assertEquals(0, srv.requests.count { it.startsWith("GET") })
+            assertEquals(0, srv.requests.count { it.startsWith("GET") && "bytes=" !in it })
         } finally { srv.close() }
     }
 
