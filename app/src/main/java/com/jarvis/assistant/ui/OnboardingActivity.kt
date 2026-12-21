@@ -22,7 +22,7 @@ import com.jarvis.assistant.service.JarvisService
  */
 class OnboardingActivity : AppCompatActivity() {
 
-    private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH, Setup.Item.VOICE)
+    private val DOWNLOADS = listOf(Setup.Item.SPEECH)
 
     private enum class Step { WELCOME, MICROPHONE, PHONE_CONTROL, BACKGROUND, DOWNLOADS, MODEL, DONE }
 
