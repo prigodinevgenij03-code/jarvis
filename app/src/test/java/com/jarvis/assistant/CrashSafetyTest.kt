@@ -10,6 +10,7 @@ import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.ModelDownloader
 import com.jarvis.assistant.voice.SpeechModel
 import com.jarvis.assistant.voice.WakeModel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -35,6 +36,11 @@ import java.time.Duration
 @Config(sdk = [35])
 class CrashSafetyTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
+
+    @After
+    fun clearTestCredentialKey() {
+        SecureKeyStore.setKeyProviderForTests(null)
+    }
 
     @Before
     fun setUp() {
