@@ -38,6 +38,7 @@ class CrashSafetyTest {
 
     @Before
     fun setUp() {
+        TestCredentialKey.install()
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(Manifest.permission.RECORD_AUDIO)
     }
