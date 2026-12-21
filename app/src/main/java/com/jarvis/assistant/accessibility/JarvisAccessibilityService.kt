@@ -132,15 +132,14 @@ class JarvisAccessibilityService : AccessibilityService() {
         // contains a password, verification code, card/account number or other value flagged as private.
         val windowsToInspect = runCatching {
             windows.filterNot { window ->
-                window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY ||
-                    runCatching { window.root?.packageName?.toString() == packageName }.getOrDefault(false)
+                window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
             }
         }.getOrElse { throw IllegalStateException("Could not inspect visible windows safely.") }
         check(windowsToInspect.isNotEmpty()) { "Screenshots are blocked because the visible screen could not be inspected." }
         val privateContentVisible = windowsToInspect.any { window ->
             runCatching {
                 val root = window.root ?: return@runCatching true
-                ScreenReader.containsSensitiveContent(root, failClosedOnLimit = true)
+                ScreenReader.containsSensitiveContent(root, failClosedOnLimit = true, blockNonEmptyEditable = true)
             }.getOrDefault(true)
         }
         check(!privateContentVisible) { "Screenshots are blocked while private information is visible." }
