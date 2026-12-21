@@ -144,7 +144,7 @@ object ModelDownloader {
                     val relative = entry.name.substringAfter('/', "")
                     if (relative.isEmpty()) continue
                     val destination = File(staging, relative)
-                    if (!destination.canonicalPath.startsWith(root)) throw IOException("Bad archive entry undefined")
+                    if (!destination.canonicalPath.startsWith(root)) throw IOException("Bad archive entry")
                     if (entry.isDirectory) {
                         destination.mkdirs()
                     } else {
