@@ -2,7 +2,7 @@ package com.jarvis.assistant.agent
 
 /** Known navigation labels and explicit spoken affirmations for app-generated confirmation prompts. */
 object SensitiveActions {
-    const val MANUAL = "Please review and complete that action on your phone."
+    const val MANUAL = "Проверьте действие и завершите его вручную на телефоне."
     private val navigationLabels = setOf("search", "back", "home", "menu", "close", "next page", "previous page",
         "खोजें", "वापस", "मेन्यू")
 
@@ -15,7 +15,9 @@ object SensitiveActions {
     )
     private val affirmative = setOf("yes", "yeah", "yep", "yup", "sure", "ok", "okay", "confirm", "confirmed",
         "go ahead", "yes go ahead", "yeah go ahead", "do it", "send it", "ok send it", "haan", "han", "ha",
-        "theek hai", "thik hai", "kar do", "bhej do", "हाँ", "हां", "ठीक है", "कर दो", "भेज दो", "हां कर दो")
+        "theek hai", "thik hai", "kar do", "bhej do", "हाँ", "हां", "ठीक है", "कर दो", "भेज दो", "हां कर दो",
+        "да", "ага", "угу", "конечно", "хорошо", "подтверждаю", "да подтверждаю", "да отправляй",
+        "согласен", "согласна", "можно", "делай", "отправляй", "звони", "продолжай")
 
     /** True for a search box (by its id, hint or label), where Enter only searches. */
     fun isSearchField(node: android.view.accessibility.AccessibilityNodeInfo): Boolean {
