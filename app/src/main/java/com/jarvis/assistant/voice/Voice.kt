@@ -69,7 +69,7 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
             measurable = true
             cloud.speak(config, text, settings.voiceSpeed, onDone) { speakLocally(text, onDone) }
         } else {
-            if (config != null) configurationError = "Update the voice server address to use HTTPS."
+            if (config != null) configurationError = "Укажите защищённый HTTPS-адрес сервиса озвучивания."
             speakLocally(text, onDone)
         }
     }
