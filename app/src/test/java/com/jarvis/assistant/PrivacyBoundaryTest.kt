@@ -113,6 +113,14 @@ class PrivacyBoundaryTest {
         assertEquals("Search the web", ScreenReader.redactValue("Search the web", editable = false))
     }
 
+    @Test fun screenshotsWithNonEmptyEditableFieldsAreBlocked() {
+        val root = AccessibilityNodeInfo.obtain()
+        root.isEditable = true
+        root.text = "Private message draft"
+        assertTrue(ScreenReader.containsSensitiveContent(root, blockNonEmptyEditable = true))
+        assertFalse(ScreenReader.containsSensitiveContent(root, blockNonEmptyEditable = false))
+    }
+
     @Test fun privateNumbersAndVerificationCodesWithholdTheWholeWindow() {
         val root = AccessibilityNodeInfo.obtain()
         root.text = "Verification code 123456"
