@@ -17,6 +17,10 @@
     <string name="voice">Voice</string>
     <string name="model">Model</string>
     <string name="nav_home">Home</string>
+    <string name="accessibility_service_label">Jarvis phone control</string>
+    <string name="unlock_to_type_command">Unlock your phone, then type your command.</string>
+    <string name="ru_speech_offline_unavailable">Russian voice recognition is not available in Offline mode in this build. Switch to Auto or Online, or type your command.</string>
+    <string name="offline_english_asr_missing">Unlock Jarvis and type your command, or install offline English recognition.</string>
     <string name="accessibility_description">Lets Jarvis read what is on the screen and tap, type and scroll for you when you give it a voice command. Screen contents are sent to the AI provider you choose in the Jarvis app.</string>
     <string name="notif_stop_task">Stop task</string>
     <string name="notif_hide_island">Hide island</string>
