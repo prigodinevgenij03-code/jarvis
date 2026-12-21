@@ -146,7 +146,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
     /** Builds the provider's request for raw 16-bit mono PCM. Returns the request and its sample rate. */
     private fun request(c: CloudVoiceConfig, text: String, speed: Float): Pair<Request, Int> {
         val preset = com.jarvis.assistant.CLOUD_VOICES.first { it.id == c.id }
-        require(com.jarvis.assistant.ai.Endpoints.secure(c.baseUrl) &&
+        require(com.jarvis.assistant.ai.Endpoints.httpsOnly(c.baseUrl) &&
             (preset.editableUrl || com.jarvis.assistant.ai.Endpoints.sameOrigin(c.baseUrl, preset.defaultBaseUrl))) {
             "Use a trusted HTTPS voice endpoint."
         }
