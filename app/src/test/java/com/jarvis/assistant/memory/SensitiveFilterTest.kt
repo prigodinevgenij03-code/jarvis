@@ -14,7 +14,7 @@ class SensitiveFilterTest {
     @Test fun russianSecretsAreRejected() {
         for (text in listOf(
             "запомни мой пароль", "код из смс 123456", "мой пин-код", "номер банковской карты",
-            "номер счёта", "секретный ключ", "токен доступа", "паспорт", "СНИЛС", "ИНН",
+            "номер счёта", "секретный ключ", "токен доступа", "паспорт", "СНИЛС", "ИНН", "код от двери", "locker code",
         )) assertTrue(text, SensitiveFilter.isSensitive(text))
     }
 
