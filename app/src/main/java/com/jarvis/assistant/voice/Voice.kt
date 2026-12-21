@@ -90,8 +90,10 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         speakingWithKokoro = false
         speakingWithSystem = true
         measurable = false
-        // Replies are in English, so read them with an English voice whatever the phone's language is.
-        system.locale = java.util.Locale.forLanguageTag(ReplyLanguage.englishTag())
+        // Match the system voice to the selected reply language.
+        system.locale = java.util.Locale.forLanguageTag(
+            if (settings.speechLanguage == "ru") "ru-RU" else ReplyLanguage.englishTag()
+        )
         system.speak(text, onDone)
     }
 
