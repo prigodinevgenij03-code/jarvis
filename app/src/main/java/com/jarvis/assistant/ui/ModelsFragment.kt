@@ -23,6 +23,7 @@ class ModelsFragment : Fragment() {
         ui.addButton.setOnClickListener { startActivity(Intent(requireContext(), ModelEditActivity::class.java)) }
         ui.fallbackSwitch.isChecked = settings.fallbackEnabled
         ui.fallbackSwitch.setOnCheckedChangeListener { _, v -> settings.fallbackEnabled = v }
+        ui.root.applyGlassPressFeedbackToButtons()
         return ui.root
     }
 
