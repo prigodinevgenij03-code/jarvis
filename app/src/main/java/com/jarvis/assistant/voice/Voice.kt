@@ -52,7 +52,8 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         speakingWithSystem = false
         speakingWithKokoro = false
         if (offlineOnly) {
-            if (kokoroReady) {
+            if (settings.speechLanguage == "ru") speakWithSystem(text, onDone)
+            else if (kokoroReady) {
                 speakingWithKokoro = true
                 Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
             }
@@ -72,6 +73,8 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
 
     private fun speakLocally(text: String, onDone: () -> Unit) {
         if (offlineOnly) { speak(text, onDone); return }
+        // Kokoro is English-only. Use Android's installed Russian TTS voice in Russian mode.
+        if (settings.speechLanguage == "ru") { speakWithSystem(text, onDone); return }
         // Kokoro when chosen, or as the fallback for a cloud voice; otherwise Android's voice.
         if (kokoroReady && settings.voiceEngine != "system") {
             measurable = true
@@ -88,8 +91,9 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         speakingWithKokoro = false
         speakingWithSystem = true
         measurable = false
-        // Replies are in English, so read them with an English voice whatever the phone's language is.
-        system.locale = java.util.Locale.forLanguageTag(ReplyLanguage.englishTag())
+        system.locale = java.util.Locale.forLanguageTag(
+            if (settings.speechLanguage == "ru") "ru-RU" else ReplyLanguage.englishTag()
+        )
         system.speak(text, onDone)
     }
 
