@@ -74,6 +74,7 @@ class MemoryStore private constructor(context: Context) :
 
     /** Remembers that saying [phrase] means the app with package [target]. Replaces an older meaning. */
     fun addAlias(phrase: String, target: String, label: String) {
+        if (SensitiveFilter.isSensitiveScreenText(phrase) || SensitiveFilter.isSensitiveScreenText(label)) return
         val key = AppMatcher.cleanQuery(phrase)
         if (key.isEmpty() || target.isBlank()) return
         val v = ContentValues().apply {
@@ -88,6 +89,7 @@ class MemoryStore private constructor(context: Context) :
 
     /** Teaches that [phrase] (as the recognizer hears it) means [meaning]. Stored as an alias whose target starts with "text:". */
     fun addPhraseCorrection(phrase: String, meaning: String) {
+        if (SensitiveFilter.isSensitiveScreenText(phrase) || SensitiveFilter.isSensitiveScreenText(meaning)) return
         val key = AppMatcher.cleanQuery(phrase)
         if (key.isEmpty() || meaning.isBlank()) return
         val v = ContentValues().apply {
@@ -125,7 +127,7 @@ class MemoryStore private constructor(context: Context) :
     /** Saves a note. Identical notes are not duplicated. Keeps at most [MAX_FACTS] notes (oldest plain ones go first). */
     fun addFact(text: String, style: Boolean): Long {
         val clean = MemoryPrompt.sanitize(text, 200)
-        if (clean.length < 3) return -1
+        if (clean.length < 3 || SensitiveFilter.isSensitiveScreenText(text) || SensitiveFilter.isSensitiveScreenText(clean)) return -1
         val db = writableDatabase
         val existing = db.rawQuery("SELECT id FROM fact WHERE lower(text) = lower(?)", arrayOf(clean)).use {
             if (it.moveToFirst()) it.getLong(0) else -1L
@@ -147,7 +149,7 @@ class MemoryStore private constructor(context: Context) :
 
     fun updateFact(id: Long, text: String) {
         val clean = MemoryPrompt.sanitize(text, 200)
-        if (clean.length < 3) return
+        if (clean.length < 3 || SensitiveFilter.isSensitiveScreenText(text) || SensitiveFilter.isSensitiveScreenText(clean)) return
         val db = writableDatabase
         db.execSQL("UPDATE fact SET text = ?, updated = ? WHERE id = ?", arrayOf(clean, System.currentTimeMillis(), id))
         ftsDelete(db, id)
@@ -203,7 +205,7 @@ class MemoryStore private constructor(context: Context) :
 
     private fun insertTask(text: String, ok: Boolean, state: String?, forContext: Boolean): Long? {
         val clean = MemoryPrompt.sanitize(text, 80)
-        if (clean.isEmpty() || SensitiveFilter.isSensitive(text) || SensitiveFilter.isSensitive(clean)) return null
+        if (clean.isEmpty() || SensitiveFilter.isSensitiveScreenText(text) || SensitiveFilter.isSensitiveScreenText(clean)) return null
         val values = ContentValues().apply {
             put("text", clean)
             put("ok", ok)
@@ -221,7 +223,7 @@ class MemoryStore private constructor(context: Context) :
 
     fun appendStep(id: Long, label: String) {
         val clean = MemoryPrompt.sanitize(label, 160)
-        if (clean.isBlank() || SensitiveFilter.isSensitive(label)) return
+        if (clean.isBlank() || SensitiveFilter.isSensitiveScreenText(label) || SensitiveFilter.isSensitiveScreenText(clean)) return
         // A user can delete an entry while its task is still running.
         writableDatabase.execSQL("INSERT INTO task_step(task_id, label) SELECT id, ? FROM task WHERE id = ? AND state = 'Running'", arrayOf(clean, id))
     }
