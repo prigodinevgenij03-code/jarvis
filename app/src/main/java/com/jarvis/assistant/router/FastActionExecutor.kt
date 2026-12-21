@@ -499,8 +499,14 @@ class FastActionExecutor(
     // ---- Things Jarvis can answer itself ----
 
     private fun ask(kind: QueryKind): Result = when (kind) {
-        QueryKind.TIME -> Result(true, true, "It's ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())}.")
-        QueryKind.DATE -> Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())}.")
+        QueryKind.TIME -> {
+            val locale = if (settings.speechLanguage == "ru") Locale.forLanguageTag("ru-RU") else Locale.getDefault()
+            Result(true, true, "It's ${SimpleDateFormat("h:mm a", locale).format(Date())}.")
+        }
+        QueryKind.DATE -> {
+            val locale = if (settings.speechLanguage == "ru") Locale.forLanguageTag("ru-RU") else Locale.getDefault()
+            Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", locale).format(Date())}.")
+        }
         QueryKind.BATTERY -> {
             val bm = app.getSystemService(BatteryManager::class.java)
             val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
