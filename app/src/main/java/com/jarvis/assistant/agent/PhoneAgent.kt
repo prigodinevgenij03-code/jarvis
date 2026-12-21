@@ -79,14 +79,14 @@ class PhoneAgent(
         for ((index, profile) in models.withIndex()) {
             val config = profile.toConfig()
             if (config.preset.needsKey && config.apiKey.isBlank()) {
-                if (lastError.isEmpty()) lastError = "${profile.name} has no API key"
+                if (lastError.isEmpty()) lastError = "Для модели «${profile.name}» не указан API-ключ."
                 continue
             }
             if (!gate.ready(profile, hasAlternative = index < models.lastIndex) { host.status(it) }) {
-                if (lastError.isEmpty()) lastError = "${profile.name} isn't running"
+                if (lastError.isEmpty()) lastError = "Модель «${profile.name}» не запущена."
                 continue
             }
-            if (index > 0) host.status("${models[index - 1].name} failed, switching to ${profile.name}…")
+            if (index > 0) host.status("Модель «${models[index - 1].name}» не ответила. Переключаюсь на «${profile.name}»…")
             when (val outcome = runWith(a11y, task, profile, config, takingOver = index > 0, conversation = conversation)) {
                 is Outcome.Done -> {
                     gate.report(profile, true)
@@ -100,7 +100,7 @@ class PhoneAgent(
                 }
             }
         }
-        return AgentResult(false, limitMessage ?: "Не удалось связаться ни с одной моделью ИИ. $lastError")
+        return AgentResult(false, limitMessage ?: "Не удалось связаться ни с одной моделью ИИ. Проверьте интернет, API-ключи и настройки локальной модели.")
     }
 
     private sealed interface Outcome {
@@ -152,12 +152,12 @@ class PhoneAgent(
                     return Outcome.Done(AgentResult(false, "Остановил задачу."))
                 }
                 Log.e(TAG, "model call failed", e)
-                return if (e is RateLimited) Outcome.ModelFailed(e.message.orEmpty(), limited = true)
-                else Outcome.ModelFailed("$name: ${e.message?.take(200)}")
+                return if (e is RateLimited) Outcome.ModelFailed("Модель «$name» временно ограничила количество запросов. Повторите попытку позже.", limited = true)
+                else Outcome.ModelFailed("Не удалось получить ответ от модели «$name». Проверьте подключение и настройки API.")
             }
             Log.i(TAG, "step=$step model=${android.os.SystemClock.elapsedRealtime() - modelStartedAt}ms tool_calls=${turn.toolCalls.size}")
             userText = null
-            if (turn.stopNote != null && turn.toolCalls.isEmpty()) return Outcome.Done(AgentResult(false, turn.stopNote))
+            if (turn.stopNote != null && turn.toolCalls.isEmpty()) return Outcome.Done(AgentResult(false, "Модель не смогла продолжить ответ. Проверьте её настройки и повторите запрос."))
 
             if (turn.toolCalls.isEmpty()) {
                 // Models occasionally answer in prose instead of calling finish. That is not a confirmed result, so it is
@@ -179,7 +179,7 @@ class PhoneAgent(
                 if (call.name == "finish") {
                     return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Готово.")))
                 }
-                if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
+                if (host.isCancelled) return Outcome.Done(AgentResult(false, "Остановил задачу."))
                 val output = execute(a11y, call, profile)
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
                 results += output
