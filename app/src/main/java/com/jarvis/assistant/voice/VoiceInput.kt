@@ -21,18 +21,18 @@ import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
-import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import com.k2fsa.sherpa.onnx.OnlineToneCtcModelConfig
 import java.io.File
 
-/** The "Hey Jarvis" keyword model: a 17 MB download, of which only ~5 MB of int8 files are kept. */
+/** Offline wake-word detector. Its JARVIS keyword also hears "Привет, Джарвис". */
 object WakeModel {
     const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
     const val ENCODER = "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     const val DECODER = "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     const val JOINER = "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     val KEEP_FILES = setOf(ENCODER, DECODER, JOINER, "tokens.txt", ModelDownloader.VERIFIED_MARKER)
-    /** BPE tokens from the model's bpe.model, with per-keyword boost (:) and threshold (#). Tuned: 18/18 hits, 0/60 false alarms. */
-    const val KEYWORDS = "▁HE Y ▁JA R VI S :2.0 #0.1 @HEY_JARVIS\n▁JA R VI S :2.0 #0.15 @JARVIS\n"
+    /** The name is detected independently of the Russian greeting before it. */
+    const val KEYWORDS = "▁JA R VI S :2.0 #0.15 @JARVIS\n"
     /** Listened for while Jarvis speaks: "stop" cuts it off even when the words are drowned by its own voice. */
     const val STOP_KEYWORD = "▁ST O P :2.0 #0.15 @STOP"
     fun dir(context: Context) = File(context.filesDir, "kws")
@@ -41,10 +41,11 @@ object WakeModel {
     )
 }
 
-/** Offline English speech recognition for commands (Kroko streaming zipformer, ~70 MB). */
+/** Offline Russian streaming speech recognition for commands (T-one CTC, about 138 MB unpacked). */
 object SpeechModel {
-    const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2"
-    val KEEP_FILES = setOf("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt", ModelDownloader.VERIFIED_MARKER)
+    const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-t-one-russian-2025-09-08.tar.bz2"
+    const val MODEL = "model.onnx"
+    val KEEP_FILES = setOf(MODEL, "tokens.txt", ModelDownloader.VERIFIED_MARKER)
     fun dir(context: Context) = File(context.filesDir, "asr")
     fun isInstalled(context: Context) = ModelDownloader.isVerified(
         dir(context), KEEP_FILES - ModelDownloader.VERIFIED_MARKER, ModelDownloader.SPEECH_SHA256,
@@ -188,7 +189,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     )
                 } catch (e: Throwable) { // native errors included: report, never crash
                     Log.e(TAG, "wake word model failed to load", e)
-                    errors += "The wake word couldn't start. Try downloading it again in Settings."
+                    errors += "Не удалось запустить фразу активации. Повторно скачайте модель в настройках."
                 }
             }
             if (recognizer == null && SpeechModel.isInstalled(context)) {
@@ -196,15 +197,13 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     val dir = SpeechModel.dir(context)
                     recognizer = OnlineRecognizer(
                         config = OnlineRecognizerConfig(
-                            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
+                            featConfig = FeatureConfig(sampleRate = SPEECH_SAMPLE_RATE, featureDim = 80),
                             modelConfig = OnlineModelConfig(
-                                transducer = OnlineTransducerModelConfig(
-                                    encoder = File(dir, "encoder.onnx").absolutePath,
-                                    decoder = File(dir, "decoder.onnx").absolutePath,
-                                    joiner = File(dir, "joiner.onnx").absolutePath,
+                                toneCtc = OnlineToneCtcModelConfig(
+                                    model = File(dir, SpeechModel.MODEL).absolutePath,
                                 ),
                                 tokens = File(dir, "tokens.txt").absolutePath,
-                                numThreads = 2,
+                                numThreads = 1,
                             ),
                             enableEndpoint = true,
                             endpointConfig = EndpointConfig(
@@ -217,7 +216,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                     )
                 } catch (e: Throwable) {
                     Log.e(TAG, "speech model failed to load", e)
-                    errors += "Offline speech recognition couldn't start; using Google's instead."
+                    errors += "Не удалось запустить локальное распознавание русской речи. Проверьте скачанную модель в настройках."
                 }
             }
             if (released) {
@@ -496,7 +495,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             return true
         }
         val stream = echoStream ?: asr.createStream("").also { echoStream = it }
-        stream.acceptWaveform(samples, SAMPLE_RATE)
+        stream.acceptWaveform(speechSamples(samples), SPEECH_SAMPLE_RATE)
         while (asr.isReady(stream)) asr.decode(stream)
         val heard = asr.getResult(stream).text
         lastEchoHeard = heard
@@ -535,7 +534,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     private fun feedCommand(session: CommandSession, samples: FloatArray) {
         val asr = recognizer ?: return
-        session.stream.acceptWaveform(samples, SAMPLE_RATE)
+        session.stream.acceptWaveform(speechSamples(samples), SPEECH_SAMPLE_RATE)
         while (asr.isReady(session.stream)) asr.decode(session.stream)
         session.samples += samples.size
         val text = clean(stripEcho(asr.getResult(session.stream).text, session.echo), session.wakePhrase)
@@ -564,6 +563,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     companion object {
         private const val TAG = "VoiceInput"
         const val SAMPLE_RATE = 16000
+        private const val SPEECH_SAMPLE_RATE = 8000
         /** Quiet needed after a sentence before it is acted on. Shorter pauses happen between the steps of one request. */
         const val END_OF_SPEECH_MS = 2000L
         /** Quiet needed when the words so far end mid-sentence ("... and", "... then", "search for"). */
@@ -635,6 +635,13 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         }
         private const val MIN_SPEECH_LEVEL = 0.02f
 
+        /** T-one expects 8 kHz input; average adjacent 16 kHz samples before feeding the recognizer. */
+        private fun speechSamples(samples: FloatArray): FloatArray {
+            if (SPEECH_SAMPLE_RATE == SAMPLE_RATE) return samples
+            val count = samples.size / 2
+            return FloatArray(count) { i -> (samples[i * 2] + samples[i * 2 + 1]) * 0.5f }
+        }
+
         private fun rms(x: FloatArray) = MicGain.rms(x)
         /** The longest command: long enough for several steps said in one go. */
         const val MAX_COMMAND_MS = 30_000L
@@ -656,12 +663,23 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 cut = (minOf(phrase.size, heard.size) downTo 1)
                     .firstOrNull { heard.take(it) == phrase.takeLast(it) } ?: 0
             } else {
-                for (i in 0 until minOf(3, words.size)) {
-                    val one = letters(words[i])
-                    val two = if (i + 1 < words.size) one + letters(words[i + 1]) else ""
+                if (words.isNotEmpty()) {
+                    val first = letters(words[0])
+                    val second = words.getOrNull(1)?.let(::letters).orEmpty()
+                    val greetings = setOf("привет", "эй", "здравствуй", "здравствуйте")
                     when {
-                        one.length >= 4 && editDistance(one, "jarvis") <= 1 -> { cut = i + 1; break }
-                        two.length >= 5 && editDistance(two, "jarvis") <= 1 -> { cut = i + 2; break } // "jar vis"
+                        first in greetings && second.isNotEmpty() && editDistance(second, "джарвис") <= 2 -> cut = 2
+                        editDistance(first, "джарвис") <= 2 -> cut = 1
+                    }
+                }
+                if (cut == 0) {
+                    for (i in 0 until minOf(3, words.size)) {
+                        val one = letters(words[i])
+                        val two = if (i + 1 < words.size) one + letters(words[i + 1]) else ""
+                        when {
+                            one.length >= 4 && editDistance(one, "jarvis") <= 1 -> { cut = i + 1; break }
+                            two.length >= 5 && editDistance(two, "jarvis") <= 1 -> { cut = i + 2; break } // "jar vis"
+                        }
                     }
                 }
             }
