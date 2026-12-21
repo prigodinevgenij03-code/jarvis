@@ -19,6 +19,12 @@ object Endpoints {
         return trustedTransport && u.username.isEmpty() && u.password.isEmpty() && u.query == null && u.fragment == null
     }
 
+    /** Cloud voice requests can contain provider credentials, so they always require HTTPS, even on loopback. */
+    fun httpsOnly(url: String): Boolean {
+        val u = url.toHttpUrlOrNull() ?: return false
+        return u.isHttps && u.username.isEmpty() && u.password.isEmpty() && u.query == null && u.fragment == null
+    }
+
     fun credentialOrigin(url: String): String? {
         val u = url.toHttpUrlOrNull() ?: return null
         return "${u.scheme}://${u.host}:${u.port}"
