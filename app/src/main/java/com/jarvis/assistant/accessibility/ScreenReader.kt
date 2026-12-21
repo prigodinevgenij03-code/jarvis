@@ -114,7 +114,7 @@ object ScreenReader {
         val text = value?.toString()?.clean()?.takeIf { it.isNotBlank() } ?: return null
         return when {
             editable -> "[field contents hidden]"
-            SensitiveFilter.isSensitiveInput(text) -> "[private text hidden]"
+            SensitiveFilter.isSensitiveScreenText(text) -> "[private text hidden]"
             else -> text
         }
     }
@@ -144,7 +144,7 @@ object ScreenReader {
             visited++
             if (sensitive(node) ||
                 listOf(node.text, node.contentDescription, node.hintText).any { value ->
-                    value?.toString()?.let { SensitiveFilter.isSensitiveInput(it) } == true
+                    value?.toString()?.let { SensitiveFilter.isSensitiveScreenText(it) } == true
                 }) return true
             for (i in 0 until node.childCount) node.getChild(i)?.let(pending::add)
         }
