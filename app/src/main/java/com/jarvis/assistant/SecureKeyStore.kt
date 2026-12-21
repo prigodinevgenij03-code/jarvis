@@ -18,6 +18,18 @@ internal object SecureKeyStore {
     private const val alias = "jarvis.credentials.aes.v1"
     private const val prefix = "enc:v1:"
 
+    /*
+     * Robolectric does not provide the AndroidKeyStore security provider. Unit tests may
+     * explicitly inject a software test key; the production default always uses Android
+     * Keystore and never falls back to software storage on a device.
+     */
+    @Volatile
+    private var testKeyProvider: (() -> SecretKey)? = null
+
+    internal fun setKeyProviderForTests(provider: (() -> SecretKey)?) {
+        testKeyProvider = provider
+    }
+
     fun encrypt(context: Context, value: String): String {
         if (value.isEmpty() || value.startsWith(prefix)) return value
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -41,6 +53,8 @@ internal object SecureKeyStore {
     }
 
     private fun getOrCreateKey(): SecretKey {
+        testKeyProvider?.let { return it() }
+
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
