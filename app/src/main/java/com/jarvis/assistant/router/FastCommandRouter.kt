@@ -39,6 +39,9 @@ object FastCommandRouter {
     private val NEXT_WORDS = setOf("next", "skip", "agla", "agle", "aage")
     private val PREV_WORDS = setOf("previous", "prev", "pichla", "pichle", "pichhla", "last")
 
+    private val RUSSIAN_TIME = Regex("""^(?:сколько(?: сейчас)? времени|который(?: сейчас)? час|сколько сейчас часов|назови время|скажи время)$""", RegexOption.IGNORE_CASE)
+    private val RUSSIAN_DATE = Regex("""^(?:какое сегодня число|какая сегодня дата|какой сегодня день|назови дату)$""", RegexOption.IGNORE_CASE)
+    private val RUSSIAN_BATTERY = Regex("""^(?:сколько осталось батареи|сколько заряда|какой заряд батареи|уровень батареи)$""", RegexOption.IGNORE_CASE)
     private val TIME = Regex("""^(?:what(?: s|s| is)? the time(?: now| right now)?|what time is it(?: now| right now)?|tell me the time|current time|time kya hai|time kya hua hai|time kitna hua hai|kitne baje hain?|time batao|time bata do)$""")
     private val DATE = Regex("""^(?:what(?: s|s| is)? (?:the )?(?:date|day)(?: today| is it)?|what day is it(?: today)?|today s date|todays date|aaj (?:ki )?date(?: kya hai)?|aaj kya date hai|aaj kaun sa din hai|aaj konsa din hai|date kya hai|which day is it)$""")
     private val BATTERY = Regex("""^(?:what(?: s|s| is)? (?:the )?battery(?: level| percentage| percent)?|how much battery(?: is left| do i have| left)?|battery (?:level|percentage|percent|status)|battery kitni (?:hai|hain|bachi hai)|battery kitna hai|battery kitne percent hai)$""")
@@ -93,6 +96,11 @@ object FastCommandRouter {
     fun parse(raw: String): FastCommand? {
         val t = Lexicon.clean(raw)
         if (t.isEmpty()) return null
+        when {
+            RUSSIAN_TIME.matches(t) -> return FastCommand.Ask(QueryKind.TIME)
+            RUSSIAN_DATE.matches(t) -> return FastCommand.Ask(QueryKind.DATE)
+            RUSSIAN_BATTERY.matches(t) -> return FastCommand.Ask(QueryKind.BATTERY)
+        }
         GuideTopic.parse(t)?.let { return it }
         val words = t.split(' ')
         if (words.size > MAX_WORDS) return null
@@ -128,22 +136,10 @@ object FastCommandRouter {
         else -> null
     }
 
-    private fun language(t: String, words: List<String>): FastCommand? {
-        val m = LANG.matchEntire(t) ?: return null
-        if (words.size == 1) return null
-        // Only an explicit request switches: "hindi mode", "speak in english", "hindi mein bolo". A bare "hindi mein"
-        // heard inside other speech must not change how Jarvis listens.
-        val explicit = "mode" in words || words.first() in LANG_VERBS || words.drop(1).any { it in LANG_VERBS || it == "karo" }
-        if (!explicit) return null
-        val selected = m.groupValues[1]
-        return FastCommand.SetLanguage(
-            when (selected) {
-                "english" -> "en"
-                "russian", "русский", "русском", "по-русски", "по русски" -> "ru"
-                else -> "hi"
-            }
-        )
-    }
+    // The assistant is intentionally Russian-only in this build. A request to change language
+    // must not silently switch recognition or model prompts away from Russian.
+    @Suppress("UNUSED_PARAMETER")
+    private fun language(t: String, words: List<String>): FastCommand? = null
 
     private fun press(t: String): FastCommand? = when {
         BACK.matches(t) -> FastCommand.Press("back")
