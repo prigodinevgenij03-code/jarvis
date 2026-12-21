@@ -41,15 +41,14 @@ object AssistantSection {
 
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
-        langChips.addChoice(context.getString(R.string.lang_en), "en")
-        langChips.addChoice(context.getString(R.string.lang_hi), "hi")
+        // This build is intentionally Russian-only: no hidden switch to English or Hindi recognition.
         langChips.addChoice(context.getString(R.string.lang_ru), "ru")
-        langChips.select(settings.speechLanguage)
-        langHint.setText(langText(settings.speechLanguage))
+        langChips.select("ru")
+        langHint.setText(langText("ru"))
         langChips.setOnCheckedStateChangeListener { _, _ ->
-            val lang = langChips.selectedTag ?: "en"
-            settings.speechLanguage = lang
-            langHint.setText(langText(lang))
+            settings.speechLanguage = "ru"
+            langChips.select("ru")
+            langHint.setText(langText("ru"))
         }
 
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
