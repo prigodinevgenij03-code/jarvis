@@ -20,6 +20,9 @@ class SensitiveActionsTest {
         assertTrue("sensitive parent action must apply to a benign child", SensitiveActions.needsConfirmation(listOf("Account holder", "Transfer money")))
         assertTrue("unknown parent label must fail closed", SensitiveActions.needsConfirmation(listOf("John Smith", "")))
         assertFalse("ordinary child and parent labels are allowed", SensitiveActions.needsConfirmation(listOf("John Smith", "Contact details")))
+        assertTrue("unlabelled switches still require manual review", SensitiveActions.needsManualReview(listOf("Notifications"), true))
+        assertTrue("labelled checkboxes still require manual review", SensitiveActions.needsManualReview(listOf("Receive updates"), true))
+        assertFalse("ordinary text controls remain automatable", SensitiveActions.needsManualReview(listOf("Open app"), false))
         for (label in listOf(
             "Отправить", "Отправить сообщение", "Позвонить", "Оплатить", "Подтвердить перевод",
             "Перевести деньги", "Купить", "Заказать", "Удалить", "Разрешить", "Отключить защиту", "Далее", "Продолжить", "Готово", "Сохранить",
