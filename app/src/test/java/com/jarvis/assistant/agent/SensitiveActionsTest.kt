@@ -17,6 +17,9 @@ class SensitiveActionsTest {
             assertFalse(label, SensitiveActions.needsConfirmation(label))
         }
         assertTrue("verb in a longer label is still sensitive", SensitiveActions.needsConfirmation("Button to send this message"))
+        assertTrue("sensitive parent action must apply to a benign child", SensitiveActions.needsConfirmation(listOf("Account holder", "Transfer money")))
+        assertTrue("unknown parent label must fail closed", SensitiveActions.needsConfirmation(listOf("John Smith", "")))
+        assertFalse("ordinary child and parent labels are allowed", SensitiveActions.needsConfirmation(listOf("John Smith", "Contact details")))
         for (label in listOf(
             "Отправить", "Отправить сообщение", "Позвонить", "Оплатить", "Подтвердить перевод",
             "Перевести деньги", "Купить", "Заказать", "Удалить", "Разрешить", "Отключить защиту", "Далее", "Продолжить", "Готово", "Сохранить",
