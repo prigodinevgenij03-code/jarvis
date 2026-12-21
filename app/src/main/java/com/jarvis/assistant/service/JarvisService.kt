@@ -583,7 +583,7 @@ class JarvisService : Service() {
                     if (activeSession === session) activeSession = null
                 }
                 if (turn.toolCalls.isNotEmpty()) {
-                    note("${profile.name} unexpectedly returned a tool call")
+                    note("Модель «${profile.name}» вернула неподдерживаемую команду.")
                     continue
                 }
 
@@ -596,7 +596,7 @@ class JarvisService : Service() {
                 }
                 dropStreamer()
 
-                note(turn.stopNote ?: "${profile.name} returned an empty reply")
+                note("Модель «${profile.name}» не вернула текстовый ответ.")
             } catch (e: Throwable) {
                 history.step(id, "The model request failed.")
                 if (isStale(id)) {
@@ -605,8 +605,8 @@ class JarvisService : Service() {
                 dropStreamer()
                 aiRouter.report(profile, false)
                 Log.e(TAG, "chat failed with ${profile.name}", e)
-                if (e is RateLimited) limitMessage = e.message
-                note(e.message ?: "Connection failed")
+                if (e is RateLimited) limitMessage = "Модель «${profile.name}» временно ограничила количество запросов. Повторите попытку позже."
+                note("Не удалось получить ответ от модели «${profile.name}». Проверьте подключение и настройки API.")
             }
         }
 
@@ -722,7 +722,7 @@ class JarvisService : Service() {
             !moved && fg != null && then != null -> handleCancel(then) // a screen task cannot wait in the background: the new command replaces it
             else -> {
                 val msg = when {
-                    fg == null -> "Nothing is running."
+                    fg == null -> "Сейчас нет выполняемых задач."
                     moved -> "Хорошо, продолжу выполнение в фоновом режиме."
                     else -> "Эта задача использует экран, поэтому не может работать в фоне. Скажите «отмени», чтобы остановить её."
                 }
@@ -880,7 +880,7 @@ class JarvisService : Service() {
                 trace.mark("acted")
                 if (outcome.irreversible) board.markIrreversible(id)
                 if (!outcome.handled) {
-                    history.step(id, "The direct command could not handle this request. Trying phone control.")
+                    history.step(id, "Быстрая команда не подошла. Передаю запрос управлению телефоном.")
                     // Not something Jarvis can do directly (an app it cannot find, say): the model gets it, as it always did.
                     if (fast is FastCommand.OpenApp) failedApp = fast.query to SystemClock.elapsedRealtime()
                     main.post { if (!isStale(id) && !destroyed) runModelTask(task, id, TaskType.PHONE) }
