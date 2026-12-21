@@ -418,6 +418,13 @@
                     android:textColor="@color/text"
                     tools:ignore="HardcodedText" />
 
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/allow_screenshots_hint"
+                    android:textColor="@color/text_dim"
+                    android:textSize="12sp" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Jarvis.Field"
                     android:layout_width="match_parent"
