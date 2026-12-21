@@ -2,6 +2,8 @@ package com.jarvis.assistant.memory
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.jarvis.assistant.SecureKeyStore
+import com.jarvis.assistant.TestCredentialKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +21,7 @@ class MemoryStoreTest {
 
     @Before
     fun setUp() {
+        TestCredentialKey.install()
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         store = MemoryStore.get(ctx)
         store.clearAll()
@@ -32,6 +35,43 @@ class MemoryStoreTest {
         // teaching the same phrase again replaces the old meaning
         store.addAlias("youtube", "com.other", "Other")
         assertEquals("com.other", store.appAlias("youtube"))
+    }
+
+    @Test
+    fun savedTextIsCiphertextInSqlite() {
+        store.addFact("private note text", false)
+        val raw = store.readableDatabase.rawQuery("SELECT text FROM fact", null).use {
+            assertTrue(it.moveToFirst())
+            it.getString(0)
+        }
+        assertTrue(raw.startsWith("enc:v1:"))
+        assertFalse(raw.contains("private note text"))
+        assertEquals("private note text", SecureKeyStore.decrypt(
+            ApplicationProvider.getApplicationContext(), raw
+        ))
+    }
+
+    @Test
+    fun legacyPlaintextRowsAreEncryptedDuringVersionFourMigration() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = android.database.sqlite.SQLiteDatabase.create(null)
+        db.execSQL("CREATE TABLE alias(id INTEGER PRIMARY KEY, phrase TEXT, target TEXT, label TEXT, hits INTEGER, updated INTEGER)")
+        db.execSQL("CREATE TABLE fact(id INTEGER PRIMARY KEY, text TEXT, style INTEGER, updated INTEGER)")
+        db.execSQL("CREATE TABLE task(id INTEGER PRIMARY KEY, text TEXT, ok INTEGER, updated INTEGER, state TEXT, for_context INTEGER)")
+        db.execSQL("CREATE TABLE task_step(id INTEGER PRIMARY KEY, task_id INTEGER, label TEXT)")
+        db.execSQL("INSERT INTO alias VALUES (1, 'youtube', 'com.example.video', 'Video app', 0, 1)")
+        db.execSQL("INSERT INTO fact VALUES (1, 'private legacy note', 0, 1)")
+        db.execSQL("INSERT INTO task VALUES (1, 'private legacy command', 1, 1, 'Completed', 1)")
+        db.execSQL("INSERT INTO task_step VALUES (1, 1, 'private legacy step')")
+        store.onUpgrade(db, 3, 4)
+        val encrypted = listOf(
+            "SELECT phrase FROM alias", "SELECT target FROM alias", "SELECT label FROM alias",
+            "SELECT text FROM fact", "SELECT text FROM task", "SELECT label FROM task_step"
+        ).map { sql -> db.rawQuery(sql, null).use { assertTrue(it.moveToFirst()); it.getString(0) } }
+        assertTrue(encrypted.all { it.startsWith("enc:v1:") })
+        assertEquals("private legacy note", SecureKeyStore.decrypt(ctx, encrypted[3]))
+        assertEquals("private legacy command", SecureKeyStore.decrypt(ctx, encrypted[4]))
+        db.close()
     }
 
     @Test
