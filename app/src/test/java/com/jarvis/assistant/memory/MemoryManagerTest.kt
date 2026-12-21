@@ -59,6 +59,25 @@ class MemoryManagerTest {
         assertEquals("open YouTube", action)
     }
 
+    @Test
+    fun encryptedMemoriesAndAliasesReadBackAsPlainTextAfterReopening() {
+        memory.savePreference("brevity", "short answers")
+        memory.saveAlias("insta", "Instagram")
+        memory.saveCorrection("launch insta", "open Instagram")
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val reopened = MemoryManager(context)
+
+        val saved = reopened.getAllMemories().single()
+        assertEquals("brevity", saved.key)
+        assertEquals("short answers", saved.value)
+        assertEquals("Instagram", reopened.resolveAppAlias("insta"))
+        assertEquals("open Instagram", reopened.findCorrection("launch insta"))
+        val alias = reopened.getAllAliases().single()
+        assertEquals("insta", alias.trigger)
+        assertEquals("Instagram", alias.target)
+    }
+
     @After
     fun tearDown() {
         SecureKeyStore.setKeyProviderForTests(null)

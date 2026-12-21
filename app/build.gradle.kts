@@ -24,7 +24,7 @@ android {
             reset()
             // Target device: modern 64-bit ARM. Omitting other ABIs shortens the native build and APK size.
             include("arm64-v8a")
-            isUniversalApk = true
+            isUniversalApk = false
         }
     }
 

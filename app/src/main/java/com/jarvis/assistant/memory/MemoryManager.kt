@@ -58,16 +58,16 @@ class MemoryManager(context: Context) {
 
             db.rawQuery("SELECT trigger_phrase, target_name FROM aliases", null).use { cursor ->
                 while (cursor.moveToNext()) {
-                    val trigger = cursor.getString(0).lowercase().trim()
-                    val target = cursor.getString(1).trim()
-                    aliases[decrypt(trigger).lowercase().trim()] = decrypt(target).trim()
+                    val trigger = decrypt(cursor.getString(0)).lowercase().trim()
+                    val target = decrypt(cursor.getString(1)).trim()
+                    aliases[trigger] = target
                 }
             }
 
             db.rawQuery("SELECT original_phrase, corrected_action FROM command_corrections", null).use { cursor ->
                 while (cursor.moveToNext()) {
-                    val orig = cursor.getString(0).lowercase().trim()
-                    val action = cursor.getString(1).trim()
+                    val orig = decrypt(cursor.getString(0)).lowercase().trim()
+                    val action = decrypt(cursor.getString(1)).trim()
                     corrections[orig] = action
                 }
             }
@@ -200,8 +200,8 @@ class MemoryManager(context: Context) {
                     list += MemoryItem(
                         id = cursor.getLong(0),
                         category = cursor.getString(1),
-                        key = cursor.getString(2),
-                        value = cursor.getString(3),
+                        key = decrypt(cursor.getString(2)),
+                        value = decrypt(cursor.getString(3)),
                         confidence = cursor.getFloat(4),
                         createdAt = cursor.getLong(5),
                         updatedAt = cursor.getLong(6)
@@ -222,8 +222,8 @@ class MemoryManager(context: Context) {
                 while (cursor.moveToNext()) {
                     list += AliasItem(
                         id = cursor.getLong(0),
-                        trigger = cursor.getString(1),
-                        target = cursor.getString(2),
+                        trigger = decrypt(cursor.getString(1)),
+                        target = decrypt(cursor.getString(2)),
                         type = cursor.getString(3)
                     )
                 }
