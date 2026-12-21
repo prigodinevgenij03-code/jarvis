@@ -122,6 +122,7 @@ object ModelDownloader {
                 throw IOException("Model archive checksum mismatch. The download was discarded.")
             }
             unpack(tmp, target, open)
+            target.resolve(VERIFIED_MARKER).writeText(expectedSha256)
         } finally {
             tmp.delete()
         }
@@ -181,9 +182,17 @@ object ModelDownloader {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private const val WAKE_SHA256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a"
-    private const val SPEECH_SHA256 = "c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834"
-    private const val KOKORO_SHA256 = "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd"
+    internal const val VERIFIED_MARKER = ".jarvis-model-verified"
+    internal const val WAKE_SHA256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a"
+    internal const val SPEECH_SHA256 = "c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834"
+    internal const val KOKORO_SHA256 = "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd"
+
+    internal fun isVerified(target: File, requiredFiles: Set<String>, expectedSha256: String): Boolean =
+        runCatching {
+            target.resolve(VERIFIED_MARKER).isFile &&
+                target.resolve(VERIFIED_MARKER).readText().trim().equals(expectedSha256, ignoreCase = true) &&
+                requiredFiles.all { target.resolve(it).isFile }
+        }.getOrDefault(false)
 
     internal fun openTarBz2(input: InputStream): ArchiveInputStream<*> =
         TarArchiveInputStream(BZip2CompressorInputStream(input.buffered()))
