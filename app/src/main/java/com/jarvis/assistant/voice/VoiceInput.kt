@@ -131,8 +131,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     // Audio heard between the wake word and the command session starting, so no words are lost.
     private val afterWake = ArrayList<FloatArray>()
     private var capturing = false
-    // The last 1.5 s heard while waiting for the wake word. The keyword is only confirmed a moment
-    // after it's said, so this is replayed into the transcriber to catch words said straight after it.
+    // The last 3 s heard while waiting for the wake phrase. The local ASR confirms it after the words arrive;
+    // this audio is replayed into the command transcriber to catch words said straight after it.
     private val recent = ArrayDeque<FloatArray>()
 
     val canTranscribe get() = recognizer != null
