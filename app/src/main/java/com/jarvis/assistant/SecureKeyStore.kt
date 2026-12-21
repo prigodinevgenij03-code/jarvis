@@ -31,7 +31,7 @@ internal object SecureKeyStore {
     }
 
     fun encrypt(context: Context, value: String): String {
-        if (value.isEmpty() || value.startsWith(prefix)) return value
+        if (value.isEmpty()) return value
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
