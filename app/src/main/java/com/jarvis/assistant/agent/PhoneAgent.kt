@@ -261,13 +261,13 @@ class PhoneAgent(
                 waitMs = android.os.SystemClock.elapsedRealtime() - waitStartedAt
             }
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
-            val screen = observe(a11y)
+            val screen = observe(a11y, profile)
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
         } catch (e: Exception) {
             host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
             Log.w(TAG, "tool ${call.name} failed", e)
-            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
+            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y, profile)}", isError = true)
         }
     }
 
