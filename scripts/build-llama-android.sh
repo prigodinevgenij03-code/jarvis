@@ -13,7 +13,7 @@ if [[ ! -f "$NDK/build/cmake/android.toolchain.cmake" ]]; then
   echo "Set ANDROID_NDK_HOME to an installed Android NDK." >&2
   exit 2
 fi
-if [[ $# == 0 ]]; then set -- arm64-v8a armeabi-v7a x86_64; fi
+if [[ $# == 0 ]]; then set -- arm64-v8a; fi
 
 mkdir -p "$WORK/llama.cpp"
 if [[ ! -d "$WORK/llama.cpp/.git" ]]; then
