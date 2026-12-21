@@ -246,18 +246,21 @@ class JarvisAccessibilityService : AccessibilityService() {
      * Types [text] into element [id] (or the focused field). [submit] presses Enter, which is done for search boxes only:
      * in a chat, Enter can send the message, which needs the person's confirmation like the Send button.
      */
-    fun typeText(id: Int?, text: String, submit: Boolean, confirmed: Boolean = false): String {
+    fun typeText(id: Int?, text: String, submit: Boolean): String {
         val target = id ?: readScreen().elements.entries.firstOrNull { it.value.isFocused && it.value.isEditable }?.key
             ?: findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused -> snapshot?.elements?.entries?.firstOrNull { it.value == focused }?.key }
             ?: error("No text field is focused. Tap the field first, or pass its element_id.")
         val node = element(target)
         check(node.isEditable) { "Element [$target] is not a text field." }
+        if (com.jarvis.assistant.memory.SensitiveFilter.isSensitiveInput(text)) {
+            return "This looks like a password, verification code, or private financial detail. Enter it yourself on the phone."
+        }
         if (!node.isFocused) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
         if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Could not type into that element (is it a text field?)."
         if (!submit) return "Typed text."
-        if (!confirmed && !SensitiveActions.isSearchField(node)) {
-            return "Typed text. Enter was not pressed because this may send it; tap the search or send button instead."
+        if (!SensitiveActions.isSearchField(node)) {
+            return "Typed text. Enter was not pressed because this may send it; tap the search button yourself instead."
         }
         val entered = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
