@@ -202,7 +202,7 @@
     <string name="item_bg_title">Фоновая работа</string>
     <string name="item_bg_sub">Jarvis продолжает слушать при выключенном экране</string>
     <string name="item_wake_title">Слово активации</string>
-    <string name="item_wake_sub">Офлайн-обнаружение фразы «Hey Jarvis» · 17 МБ</string>
+    <string name="item_wake_sub">Офлайн-обнаружение фразы «Джарвис» · 17 МБ</string>
     <string name="item_speech_title">Распознавание речи</string>
     <string name="item_speech_sub">Распознаёт английские команды офлайн · 57 МБ</string>
     <string name="item_voice_title">Голос Kokoro</string>
