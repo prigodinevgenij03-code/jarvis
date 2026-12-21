@@ -42,7 +42,7 @@ object ModelDownloader {
     internal fun prune(dir: File, keep: Set<String>) =
         dir.walkBottomUp().filter { it != dir && it.name !in keep }.forEach { it.delete() }
 
-    /** The ~100 MB Kokoro voice. */
+    /** Optional English-only Kokoro voice (about 100 MB). It is not used for Russian replies. */
     fun downloadKokoro(context: Context, progress: (Int) -> Unit) =
         download(context, Kokoro.MODEL_URL, Kokoro.modelDir(context), progress, ::openTarBz2, KOKORO_SHA256)
 
