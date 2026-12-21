@@ -72,8 +72,10 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
 
     private fun speakLocally(text: String, onDone: () -> Unit) {
         if (offlineOnly) { speak(text, onDone); return }
-        // Kokoro when chosen, or as the fallback for a cloud voice; otherwise Android's voice.
-        if (kokoroReady && settings.voiceEngine != "system") {
+        // Kokoro is English-focused. Use the phone's Russian TTS engine for Russian replies.
+        if (settings.speechLanguage == "ru") {
+            speakWithSystem(text, onDone)
+        } else if (kokoroReady && settings.voiceEngine != "system") {
             measurable = true
             speakingWithKokoro = true
             // If Kokoro fails on this sentence (it could not load, or ran out of memory), Android's voice says it instead.
