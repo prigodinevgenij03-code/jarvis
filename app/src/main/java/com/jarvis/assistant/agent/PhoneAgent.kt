@@ -322,11 +322,11 @@ class PhoneAgent(
             allowRemoteSharing: Boolean,
         ): String {
             if (!allowRemoteSharing || conversation.isEmpty()) return ""
-            return "Earlier in this conversation (oldest first):\\n" +
-                conversation.joinToString("\\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
-                "\\nUse this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
+            return "Earlier in this conversation (oldest first):\n" +
+                conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
+                "\nUse this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
                 "continues the earlier one (for example \"search for X\" or \"open the first video\" after an app was opened), " +
-                "carry on from the current screen in that app instead of starting over.\\n\\n"
+                "carry on from the current screen in that app instead of starting over.\n\n"
         }
 
         /**
