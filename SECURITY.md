@@ -2,6 +2,14 @@
 
 Jarvis can read your screen and act on your phone, so security matters a lot here.
 
+## Data protection
+
+The app uses the Android Keystore to keep a non-exportable AES key for AES-GCM encryption. The app encrypts API credentials, cloud voice credentials, the local-runtime key, personal notes, app tips, memory text, app aliases, task descriptions and replay labels before writing them to preferences or SQLite. Existing plaintext records from earlier versions are migrated when those stores are next opened. The crash report file is encrypted; common API-token and password formats are redacted before a report is presented for sharing.
+
+This is field-level encryption, not SQLCipher or whole-database encryption: table structure and non-sensitive metadata remain in Android app-private storage. Protect the device itself with Android's screen lock and keep its OS updated. If the Keystore key becomes unavailable or data fails authentication, the app fails closed and may require credentials to be entered again; it must not print or fall back to plaintext.
+
+Auto and Online modes send accessible screen text to the selected AI provider. Screenshots are opt-in. Hindi and Russian speech recognition use Android/Google online recognition and may send audio to that provider. Offline mode avoids cloud model processing, but Russian offline speech recognition is not supported yet.
+
 ## Reporting a vulnerability
 
 **Please don't open a public issue for security problems.**
