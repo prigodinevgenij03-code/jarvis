@@ -106,7 +106,7 @@ class Settings(context: Context) {
     val wakePromptPhrase get() = customWakePhrase.ifEmpty { com.jarvis.assistant.voice.WakePhrase.DEFAULT }
 
     var wakeWordEnabled: Boolean
-        get() = prefs.getBoolean("wake_enabled", true)
+        get() = prefs.getBoolean("wake_enabled", false)
         set(v) = prefs.edit().putBoolean("wake_enabled", v).apply()
 
     /** Whether the user has Jarvis switched on. Only the user changes this, so "Turn off" sticks. */
@@ -149,7 +149,7 @@ class Settings(context: Context) {
 
     /** Show the floating bubble over other apps (tap to talk). */
     var showBubble: Boolean
-        get() = prefs.getBoolean("bubble", true)
+        get() = prefs.getBoolean("bubble", false)
         set(v) = prefs.edit().putBoolean("bubble", v).apply()
 
     /** Where the bubble was left: which side, and how far down the screen (0 top, 1 bottom). */
@@ -316,12 +316,12 @@ class Settings(context: Context) {
 
     /** Let the user talk over Jarvis to interrupt it (the microphone stays on while it speaks). */
     var interruptByTalking: Boolean
-        get() = prefs.getBoolean("barge_in", true)
+        get() = prefs.getBoolean("barge_in", false)
         set(v) = prefs.edit().putBoolean("barge_in", v).apply()
 
     /** After answering, keep listening for a few seconds so a follow-up needs no wake word. */
     var followUp: Boolean
-        get() = prefs.getBoolean("follow_up", true)
+        get() = prefs.getBoolean("follow_up", false)
         set(v) = prefs.edit().putBoolean("follow_up", v).apply()
 
     // ---- Assistant behaviour ----
@@ -335,6 +335,11 @@ class Settings(context: Context) {
     var speechLanguage: String
         get() = prefs.getString("speech_lang", "en") ?: "en"
         set(v) = prefs.edit().putString("speech_lang", v.takeIf { it in setOf("en", "hi", "ru") } ?: "en").apply()
+
+    /** Allow the Android speech service (often Google's online recognizer) to receive microphone audio. Off by default. */
+    var allowGoogleSpeechRecognition: Boolean
+        get() = prefs.getBoolean("allow_google_speech", false)
+        set(v) = prefs.edit().putBoolean("allow_google_speech", v).apply()
 
     /** Ask before placing calls or sending messages. */
     var confirmSensitive: Boolean
@@ -350,7 +355,7 @@ class Settings(context: Context) {
 
     /** Start the local server through Termux when it is needed and not running. */
     var localServerAutoStart: Boolean
-        get() = prefs.getBoolean("local_autostart", true)
+        get() = prefs.getBoolean("local_autostart", false)
         set(v) = prefs.edit().putBoolean("local_autostart", v).apply()
 
     /** Script installed by termux/install-termux.sh. Must be an absolute path inside Termux. */
@@ -370,7 +375,7 @@ class Settings(context: Context) {
 
     /** Save the latest 100 eligible tasks and their replay steps on this device. */
     var rememberTasks: Boolean
-        get() = prefs.getBoolean("remember_tasks", true)
+        get() = prefs.getBoolean("remember_tasks", false)
         set(v) = prefs.edit().putBoolean("remember_tasks", v).apply()
 
     // ---- On-device model runtime (llama-server shipped inside the app) ----
