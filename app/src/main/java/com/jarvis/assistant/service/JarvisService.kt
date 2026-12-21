@@ -316,14 +316,42 @@ class JarvisService : Service() {
             "Typed it." to "Текст введён.",
             "Automatic mode. I'll pick the local or cloud model for each request." to "Автоматический режим. Я буду выбирать локальную или облачную модель для каждой команды.",
             "Online mode. I'll prefer your cloud models." to "Онлайн-режим. Буду использовать облачные модели.",
-            "Offline mode. Only the local model will answer." to "Офлайн-режим. Ответы обрабатываются локальной моделью."
+            "Offline mode. Only the local model will answer." to "Офлайн-режим. Ответы обрабатываются локальной моделью.",
+            "I couldn't scroll." to "Не удалось прокрутить экран.",
+            "I couldn't open the camera." to "Не удалось открыть камеру.",
+            "I couldn't open the dialer." to "Не удалось открыть приложение телефона.",
+            "The dialer is open with that number. Tap call to place it." to "Открыл приложение телефона с этим номером. Нажмите кнопку вызова, чтобы позвонить.",
+            "I couldn't take a screenshot." to "Не удалось сделать снимок экрана.",
+            "I couldn't lock the screen." to "Не удалось заблокировать экран.",
+            "I couldn't do that." to "Не удалось выполнить это действие.",
+            "Please turn on phone control in the Jarvis app first." to "Сначала включите управление телефоном в приложении Jarvis.",
+            "This phone has no flashlight I can use." to "На этом телефоне нет доступного фонарика.",
+            "Nothing is playing right now." to "Сейчас ничего не воспроизводится.",
+            "I sent pause, but music is still playing." to "Команда паузы отправлена, но музыка всё ещё играет.",
+            "I sent play, but nothing started. Open your music app first." to "Команда воспроизведения отправлена, но ничего не запустилось. Сначала откройте музыкальное приложение.",
+            "Web search requires an online mode." to "Для поиска в интернете включите онлайн-режим.",
+            "I couldn't start the search." to "Не удалось начать поиск.",
+            "I couldn't open settings." to "Не удалось открыть настройки.",
+            "Nothing is saved about that." to "Об этом ничего не сохранено.",
+            "I couldn't save that." to "Не удалось сохранить запись.",
+            "My memory isn't available right now." to "Моя память сейчас недоступна.",
+            "I haven't saved anything yet." to "Я пока ничего не сохранил.",
+            "I don't have anything saved about that." to "У меня нет сохранённых данных об этом.",
+            "Okay, I won't open it." to "Хорошо, не буду открывать.",
+            "Okay, I won't call." to "Хорошо, не буду звонить.",
+            "Okay, I'll keep that in mind." to "Хорошо, буду иметь это в виду.",
+            "Okay, I'll remember that." to "Хорошо, запомню.",
         )
         exact[text]?.let { return it }
         fun withoutPeriod(value: String) = value.removeSuffix(".")
         return when {
             text.startsWith("Opened ") && text.endsWith(".") -> "Открыл " + withoutPeriod(text.removePrefix("Opened ")) + "."
-            text.startsWith("Opening ") && text.endsWith("…") -> "Открываю " + withoutPeriod(text.removePrefix("Opening ")) + "."
+            text.startsWith("Opening ") && text.endsWith("…") -> "Открываю " + text.removePrefix("Opening ").removeSuffix("…") + "…"
+            text.startsWith("I couldn't open ") && text.endsWith(".") -> "Не удалось открыть " + withoutPeriod(text.removePrefix("I couldn't open ")) + "."
+            text.startsWith("I couldn't start ") && text.endsWith(".") -> "Не удалось запустить " + withoutPeriod(text.removePrefix("I couldn't start ")) + "."
+            text.startsWith("I couldn't find ") && text.endsWith(".") -> "Не удалось найти " + withoutPeriod(text.removePrefix("I couldn't find ")) + "."
             text.startsWith("Calling ") && text.endsWith(".") -> "Звоню: " + withoutPeriod(text.removePrefix("Calling ")) + "."
+            text.startsWith("Scrolled ") && text.endsWith(".") -> "Прокрутка выполнена: " + withoutPeriod(text.removePrefix("Scrolled ")) + "."
             text.startsWith("It's ") && text.endsWith(".") -> "Сейчас " + withoutPeriod(text.removePrefix("It's ")) + "."
             text.startsWith("Today is ") && text.endsWith(".") -> "Сегодня " + withoutPeriod(text.removePrefix("Today is ")) + "."
             text.startsWith("Volume is ") && text.endsWith(" percent.") ->
@@ -334,6 +362,20 @@ class JarvisService : Service() {
                 "Ищу на YouTube: " + withoutPeriod(text.removePrefix("Searching YouTube for ")) + "."
             text.startsWith("Battery is at ") && text.endsWith(".") ->
                 "Уровень заряда батареи: " + text.removePrefix("Battery is at ").replace(" percent and charging", " процентов, телефон заряжается").replace(" percent", " процентов").removeSuffix(".") + "."
+            text.startsWith("Which one: ") && text.endsWith("? Please say the full name.") ->
+                "Какой именно: " + text.removePrefix("Which one: ").removeSuffix("? Please say the full name.") + "? Назовите полное имя."
+            text.startsWith("Opening ") && text.endsWith(" settings.") ->
+                "Открываю настройки: " + text.removePrefix("Opening ").removeSuffix(" settings.") + "."
+            text.startsWith("Searching ") && text.endsWith(".") ->
+                "Выполняю поиск: " + withoutPeriod(text.removeSuffix(".")) + "."
+            text.startsWith("I tried to open ") && text.contains(". Turn on phone control") ->
+                "Попытался открыть " + text.removePrefix("I tried to open ").substringBefore(". Turn on phone control") + ". Включите управление телефоном в Jarvis, чтобы я мог надёжно открывать приложения."
+            text.startsWith("I remember ") -> "Я запомнил эту информацию. Откройте раздел «Память» в Jarvis, чтобы посмотреть или изменить записи."
+            text.startsWith("Got it. When I hear ") -> "Хорошо, я буду распознавать эту фразу."
+            text.startsWith("Got it. When you say ") -> "Хорошо, я буду открывать нужное приложение по этой фразе."
+            text.startsWith("I need permission to read your contacts") -> "Чтобы позвонить, мне нужен доступ к контактам. Я открыл экран разрешений."
+            text.startsWith("I couldn't find anyone called ") -> "Не удалось найти контакт " + text.removePrefix("I couldn't find anyone called ").removeSuffix(" in your contacts.") + " в телефонной книге."
+            text.startsWith("I couldn't find a video") -> "Не удалось найти видео для воспроизведения."
             else -> text
         }
     }
