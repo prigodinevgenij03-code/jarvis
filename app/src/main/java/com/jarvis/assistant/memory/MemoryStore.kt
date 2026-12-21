@@ -3,7 +3,6 @@ package com.jarvis.assistant.memory
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
-import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
@@ -60,11 +59,15 @@ class MemoryStore private constructor(context: Context) :
     }
 
     override fun onOpen(db: SQLiteDatabase) {
+        // If Keystore access is temporarily unavailable, still recover task state without writing plaintext.
+        val interrupted = runCatching { encryptText("Interrupted") }.getOrNull()
         db.transaction {
-            execSQL(
-                "INSERT INTO task_step(task_id,label) SELECT id, ? FROM task WHERE state = 'Running'",
-                arrayOf(encryptText("Interrupted")),
-            )
+            if (interrupted != null) {
+                execSQL(
+                    "INSERT INTO task_step(task_id,label) SELECT id, ? FROM task WHERE state = 'Running'",
+                    arrayOf(interrupted),
+                )
+            }
             execSQL("UPDATE task SET state = 'Interrupted' WHERE state = 'Running'")
         }
     }
@@ -91,13 +94,16 @@ class MemoryStore private constructor(context: Context) :
     }
 
     private fun encryptLegacyColumn(db: SQLiteDatabase, table: String, column: String) {
-        db.rawQuery("SELECT id, $column FROM $table", null).use { cursor ->
-            while (cursor.moveToNext()) {
-                val value = cursor.getString(1).orEmpty()
-                if (value.isNotEmpty() && !SecureKeyStore.isEncrypted(value)) {
-                    val updated = ContentValues().apply { put(column, encryptText(value)) }
-                    db.update(table, updated, "id = ?", arrayOf(cursor.getLong(0).toString()))
-                }
+        val rows = db.rawQuery("SELECT id, $column FROM $table", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1).orEmpty())
+            }
+        }
+        // Close the read cursor before updating the same table.
+        rows.forEach { (id, value) ->
+            if (value.isNotEmpty() && !SecureKeyStore.isEncrypted(value)) {
+                val updated = ContentValues().apply { put(column, encryptText(value)) }
+                db.update(table, updated, "id = ?", arrayOf(id.toString()))
             }
         }
     }
@@ -348,10 +354,7 @@ class MemoryStore private constructor(context: Context) :
         when (kind) {
             Kind.ALIAS -> db.delete("alias", "id = ?", arrayOf(id.toString()))
             Kind.TASK -> db.delete("task", "id = ?", arrayOf(id.toString()))
-            Kind.FACT -> {
-                db.delete("fact", "id = ?", arrayOf(id.toString()))
-                ftsDelete(db, id)
-            }
+            Kind.FACT -> db.delete("fact", "id = ?", arrayOf(id.toString()))
         }
     }
 
@@ -407,11 +410,6 @@ class MemoryStore private constructor(context: Context) :
             out
         }
 
-    // Retained as no-ops for the existing pruning/deletion call sites. Plaintext full-text indexes
-    // are intentionally not maintained for encrypted note bodies.
-    private fun ftsPut(db: SQLiteDatabase, id: Long, text: String) = Unit
-    private fun ftsDelete(db: SQLiteDatabase, id: Long) = Unit
-
     private fun prune(db: SQLiteDatabase) {
         val count = db.rawQuery("SELECT COUNT(*) FROM fact", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
         if (count <= MAX_FACTS) return
@@ -422,10 +420,7 @@ class MemoryStore private constructor(context: Context) :
             while (it.moveToNext()) l += it.getLong(0)
             l
         }
-        victims.forEach { id ->
-            db.delete("fact", "id = ?", arrayOf(id.toString()))
-            ftsDelete(db, id)
-        }
+        victims.forEach { id -> db.delete("fact", "id = ?", arrayOf(id.toString())) }
     }
 
     companion object {
