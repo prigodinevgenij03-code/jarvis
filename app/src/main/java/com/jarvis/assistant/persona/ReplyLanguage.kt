@@ -24,6 +24,7 @@ object ReplyLanguage {
      */
     fun recognizerTag(speechLanguage: String, phone: Locale = Locale.getDefault()): String = when {
         speechLanguage == "hi" -> "hi-IN"
+        speechLanguage == "ru" -> "ru-RU"
         else -> englishTag(phone)
     }
 
