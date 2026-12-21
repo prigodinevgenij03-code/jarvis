@@ -101,7 +101,7 @@
         <service
             android:name=".accessibility.JarvisAccessibilityService"
             android:exported="true"
-            android:label="Jarvis phone control"
+            android:label="@string/accessibility_service_label"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
