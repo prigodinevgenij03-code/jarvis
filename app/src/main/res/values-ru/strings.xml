@@ -19,7 +19,7 @@
     <string name="nav_home">Главная</string>
     <string name="accessibility_service_label">Управление телефоном через Jarvis</string>
     <string name="unlock_to_type_command">Разблокируйте телефон и введите команду.</string>
-    <string name="ru_speech_offline_unavailable">В этой сборке распознавание русской речи недоступно в офлайн-режиме. Переключитесь на «Авто» или «Онлайн» либо введите команду текстом.</string>
+    <string name="ru_speech_offline_unavailable">Локальная модель распознавания русской речи не установлена. Скачайте её в настройках или отдельно включите внешнее распознавание.</string>
     <string name="external_speech_disabled">Внешнее распознавание речи выключено. Включите его в настройках помощника, чтобы отправлять аудио службе распознавания Android, или вводите команды текстом.</string>
 
     <string name="offline_english_asr_missing">Разблокируйте Джарвиса и введите команду или установите офлайн-распознавание английской речи.</string>
@@ -35,7 +35,7 @@
     <string name="talk">Говорить</string>
     <string name="run_command">Выполнить команду</string>
     <string name="task_history">История задач</string>
-    <string name="wake_example">Попробуйте: «%1$s, напиши маме, что я уже в пути»</string>
+    <string name="wake_example">Попробуйте: «%1$s — напиши маме, что я уже в пути»</string>
     <string name="phase_off">Выключен</string>
     <string name="phase_ready">Готов</string>
     <string name="phase_listening">Слушает</string>
@@ -75,8 +75,8 @@
     <string name="engine_system">Системный голос</string>
     <string name="wake_phrase_value">Фраза активации · %1$s</string>
     <string name="custom_wake_title">Своя фраза активации</string>
-    <string name="custom_wake_message">Добавьте дополнительную фразу на английском языке наряду с Hey Jarvis. Очистите поле, чтобы вернуть стандартную фразу.</string>
-    <string name="wake_phrase_invalid">Используйте английские буквы и пробелы, не более 40 символов.</string>
+    <string name="custom_wake_message">Стандартная фраза — «Привет, Джарвис». Можно добавить дополнительную фразу на английском. Оставьте поле пустым, чтобы использовать только стандартную фразу.</string>
+    <string name="wake_phrase_invalid">Введите «Привет, Джарвис» или дополнительную фразу латиницей длиной до 40 символов.</string>
     <string name="voice_speed">Скорость %1$.2f×</string>
     <string name="add_key_first">Сначала добавьте API-ключ %1$s.</string>
     <string name="kokoro_not_downloaded">Сначала скачайте голос Kokoro. Пока будет использоваться системный голос.</string>
@@ -117,8 +117,8 @@
     <string name="mode_offline">Офлайн</string>
     <string name="lang_en">Английский · офлайн</string>
     <string name="lang_hi">Хинди / Hinglish · Google</string>
-    <string name="lang_ru">Русский · Google</string>
-    <string name="lang_ru_hint">В этой версии русское распознавание речи офлайн пока недоступно. Аудио отправляется выбранной службе распознавания Android только после вашего отдельного разрешения. Иначе вводите команды текстом. Ответы на русском озвучиваются системным голосом телефона.</string>
+    <string name="lang_ru">Русский · полностью офлайн</string>
+    <string name="lang_ru_hint">Распознавание русской речи и фраза активации работают локально на телефоне. Аудио не отправляется в Google; внешний сервис используется только после отдельного включения настройки ниже. Ответы на русском озвучиваются системным голосом телефона.</string>
     <string name="runtime_unsupported">В этой сборке нет встроенного движка. Вместо него используются модель в Termux или облачные модели.</string>
     <string name="runtime_downloading_percent">Скачивание модели на устройство: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">Скачивание модели на устройство… (%1$s)</string>
@@ -185,10 +185,10 @@
     <string name="skip_for_now">Пока пропустить</string>
     <string name="skip_activation">Перейти в приложение без активации</string>
     <string name="ob_welcome_title">Здравствуйте, я Джарвис</string>
-    <string name="ob_welcome_body">Я могу управлять вашим телефоном. Скажите «Hey Jarvis» и объясните, что нужно сделать: отправить сообщение, открыть приложение или изменить настройку.\n\nДавайте настроим меня. Это займёт около двух минут.</string>
+    <string name="ob_welcome_body">Я могу управлять вашим телефоном. Скажите «Привет, Джарвис» и объясните, что нужно сделать: отправить сообщение, открыть приложение или изменить настройку.\n\nДавайте настроим меня. Это займёт около двух минут.</string>
     <string name="get_started">Начать</string>
     <string name="ob_mic_title">Разрешите мне вас слышать</string>
-    <string name="ob_mic_body">Мне нужен микрофон, чтобы слышать «Hey Jarvis» и ваши команды. Распознавание фразы активации полностью выполняется на телефоне.</string>
+    <string name="ob_mic_body">Мне нужен микрофон, чтобы слышать «Привет, Джарвис» и ваши команды. Фраза активации и распознавание русской речи выполняются локально на телефоне.</string>
     <string name="allow_microphone">Разрешить микрофон</string>
     <string name="ob_control_title">Разрешите управлять телефоном</string>
     <string name="ob_control_body">Чтобы нажимать элементы, вводить текст и прокручивать страницы, Android просит включить Джарвиса в настройках специальных возможностей:\n\n1. Нажмите кнопку открытия настроек ниже.\n2. Найдите «Установленные приложения» или «Загруженные приложения».\n3. Выберите «Jarvis phone control» и включите службу.</string>
@@ -196,16 +196,16 @@
     <string name="ob_control_note">Пункт неактивен или написано «Ограниченная настройка»? Откройте сведения о приложении Джарвис, нажмите ⋮ вверху, выберите «Разрешить ограниченные настройки» и попробуйте снова.</string>
     <string name="open_app_info">Открыть сведения о Джарвисе</string>
     <string name="ob_bg_title">Работа в фоновом режиме</string>
-    <string name="ob_bg_body">Разрешите Джарвису работать в фоне, чтобы он мог слышать «Hey Jarvis» даже при выключенном экране.\n\nНа Samsung, Xiaomi и некоторых других телефонах также установите для Джарвиса режим батареи «Без ограничений».</string>
+    <string name="ob_bg_body">Разрешите Джарвису работать в фоне, чтобы он мог слышать «Привет, Джарвис» даже при выключенном экране.\n\nНа Samsung, Xiaomi и некоторых других телефонах также установите для Джарвиса режим батареи «Без ограничений».</string>
     <string name="continue_anyway">Всё равно продолжить</string>
     <string name="ob_dl_title">Слух и голос</string>
-    <string name="ob_dl_body">Три компонента, которые работают непосредственно на телефоне: распознавание «Hey Jarvis», распознавание ваших команд и естественный голос Kokoro. По возможности используйте Wi‑Fi. Можно продолжить настройку, пока файлы скачиваются.</string>
-    <string name="download_all">Скачать всё (175 МБ)</string>
+    <string name="ob_dl_body">Три компонента, которые работают непосредственно на телефоне: распознавание фразы «Привет, Джарвис», локальная русская модель для команд и голос Kokoro. По возможности используйте Wi‑Fi. Общий объём загрузки — около 245 МБ.</string>
+    <string name="download_all">Скачать всё (около 245 МБ)</string>
     <string name="ob_model_title">Подключить интеллект</string>
     <string name="ob_model_body_none">Выберите ИИ для обработки запросов: Claude, OpenAI или модель на собственном компьютере через LM Studio либо Ollama. Позже можно добавить другие модели и выбрать основную.</string>
     <string name="ob_model_body">Для ответов будет использоваться %1$s. Позже можно добавить другие модели и изменить основную на странице моделей.</string>
     <string name="ob_done_title">Все системы готовы</string>
-    <string name="ob_done_body">В любой момент скажите «Hey Jarvis» или нажмите на микрофон в приложении. Например: «Hey Jarvis, напиши моей жене в WhatsApp, что я её люблю».</string>
+    <string name="ob_done_body">В любой момент скажите «Привет, Джарвис» или нажмите на микрофон в приложении. Например: «Привет, Джарвис, напиши в WhatsApp, что я уже в пути».</string>
     <string name="turn_on_jarvis">Включить Джарвиса</string>
     <string name="item_mic_title">Микрофон</string>
     <string name="item_mic_sub">Чтобы Джарвис мог вас слышать</string>
@@ -214,9 +214,9 @@
     <string name="item_bg_title">Работа в фоне</string>
     <string name="item_bg_sub">Позволяет Джарвису слушать при выключенном экране</string>
     <string name="item_wake_title">Фраза активации</string>
-    <string name="item_wake_sub">Офлайн-распознавание «Hey Jarvis» · 17 МБ</string>
+    <string name="item_wake_sub">Офлайн-распознавание фразы «Привет, Джарвис» · 17 МБ</string>
     <string name="item_speech_title">Распознавание речи</string>
-    <string name="item_speech_sub">Понимает команды офлайн · 57 МБ</string>
+    <string name="item_speech_sub">Офлайн-распознавание русской речи · около 138 МБ</string>
     <string name="item_voice_title">Голос Kokoro</string>
     <string name="item_voice_sub">Естественный голос на телефоне · 100 МБ</string>
     <string name="toast_a11y">Нажмите «Установленные приложения» или «Загруженные приложения», затем «Jarvis phone control» и включите службу.</string>
@@ -236,7 +236,7 @@
     <string name="history_intro">Нажмите на задачу, чтобы посмотреть каждый шаг. Удерживайте задачу, чтобы удалить её.</string>
     <string name="memories_intro">Здесь хранятся сведения, которые вы попросили Джарвиса запомнить, и названия приложений, которым вы его обучили. Нажмите на заметку, чтобы изменить её, или удерживайте строку, чтобы удалить. Данные остаются на этом телефоне.</string>
     <string name="history_empty">Сохранённых задач пока нет.</string>
-    <string name="memories_empty">Пока ничего не сохранено. Например, скажите: «Hey Jarvis, запомни, что я предпочитаю короткие ответы».</string>
+    <string name="memories_empty">Пока ничего не сохранено. Например, скажите: «Привет, Джарвис, запомни, что я предпочитаю короткие ответы».</string>
     <string name="clear_history">Очистить историю задач</string>
     <string name="delete_everything">Удалить всё</string>
     <string name="load_failed">Не удалось загрузить сохранённые записи.</string>
