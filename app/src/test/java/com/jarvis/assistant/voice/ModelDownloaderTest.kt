@@ -51,6 +51,20 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun onlyArchiveWithMatchingVerificationMarkerIsInstalled() {
+        val dir = tmp.newFolder("verified-model")
+        dir.resolve("encoder.onnx").writeText("model")
+        val expected = "a".repeat(64)
+
+        assertFalse(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), expected))
+        dir.resolve(ModelDownloader.VERIFIED_MARKER).writeText(expected)
+        assertTrue(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), expected))
+        assertFalse(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), "b".repeat(64)))
+        dir.resolve("encoder.onnx").delete()
+        assertFalse(ModelDownloader.isVerified(dir, setOf("encoder.onnx"), expected))
+    }
+
+    @Test
     fun rejectsPathTraversal() {
         val archive = tarBz2("top/../../evil.txt" to "x")
         val target = File(tmp.root, "kokoro").apply { mkdirs(); resolve("keep.txt").writeText("keep") }
