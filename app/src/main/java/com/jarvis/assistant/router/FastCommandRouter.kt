@@ -11,7 +11,8 @@ object FastCommandRouter {
 
     private val MODE = Regex("""^(?:go |switch to |switch |use |set |turn on )?(offline|online|auto|automatic)(?: mode)?(?: on| karo| kar do| kar de| chalu karo)?$""")
     private val LANG_VERBS = setOf("speak", "listen", "talk", "understand", "reply", "bolo", "suno", "samjho")
-    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english)(?: mode)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""")
+    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english|russian|русский)(?: mode| режим)?(?: me| mein| on| karo| kar do| suno| samjho| bolo| язык| языке)*$""")
+    private val LANG_RU = Regex("""^(?:говори|отвечай|слушай)(?: со мной)?(?: по-русски| на русском| русский язык)(?: пожалуйста)?$|^(?:русский режим|russian mode|speak in russian)$""")
 
     private val BACK = Regex("""^(?:go |press |navigate |take me )?back(?: button| karo| kar do| jao| chalo| ja)?$|^(?:peeche|piche|wapas|vapas)(?: jao| ja| chalo| karo| kar do)?$""")
     private val HOME = Regex("""^(?:go |press |take me |navigate |show )?(?:to )?(?:the )?home(?: screen| button| page)?(?: par| pe)?(?: jao| ja| chalo| karo| kar do| dikhao)?$""")
@@ -128,13 +129,18 @@ object FastCommandRouter {
     }
 
     private fun language(t: String, words: List<String>): FastCommand? {
+        if (LANG_RU.matches(t)) return FastCommand.SetLanguage("ru")
         val m = LANG.matchEntire(t) ?: return null
         if (words.size == 1) return null
         // Only an explicit request switches: "hindi mode", "speak in english", "hindi mein bolo". A bare "hindi mein"
         // heard inside other speech must not change how Jarvis listens.
         val explicit = "mode" in words || words.first() in LANG_VERBS || words.drop(1).any { it in LANG_VERBS || it == "karo" }
         if (!explicit) return null
-        return FastCommand.SetLanguage(if (m.groupValues[1] == "english") "en" else "hi")
+        return FastCommand.SetLanguage(when (m.groupValues[1]) {
+            "english" -> "en"
+            "russian", "русский" -> "ru"
+            else -> "hi"
+        })
     }
 
     private fun press(t: String): FastCommand? = when {
