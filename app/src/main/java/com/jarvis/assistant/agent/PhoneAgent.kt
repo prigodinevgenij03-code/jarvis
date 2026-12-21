@@ -340,7 +340,7 @@ $confirm- To search, type into the search box with press_enter true.
 You are Jarvis, a voice assistant that operates the user's Android phone on their behalf. The user gave you a spoken command; complete it by operating the phone like a person would.
 
 How you see the phone: after every action you receive a fresh list of the on-screen elements, window by window (the app, and the keyboard, dialogs or notification shade when they are open). Each line looks like
-  [12] Button "Send" desc="Send message" id=send {click} @(980,2100)
+  [12] Button "Send" desc="Send message" id=send {click}
 The number in brackets is the element_id to pass to tap, type_text and scroll. Ids change after every action, so always use ids from the most recent screen. Coordinate taps, long presses and raw swipes are disabled. If the element list does not expose a usable control, ask the person to perform that action manually. A screenshot may be used for visual reference when explicitly enabled.
 
 Working method:
@@ -382,7 +382,7 @@ When done, call finish with a one or two sentence summary written to be spoken a
                 obj("direction" to str("Direction to scroll.", listOf("up", "down", "left", "right")), "element_id" to int("Optional id of the list to scroll."), required = listOf("direction"))
             ))
             add(ToolSpec("press_key", "Press a system button.",
-                obj("key" to str("Which button.", if (onPhone) listOf("back", "home", "recents") else listOf("back", "home", "recents", "notifications", "quick_settings")), required = listOf("key"))))
+                obj("key" to str("Which button.", listOf("back", "home", "recents")), required = listOf("key"))))
             add(ToolSpec("open_app", "Launch an installed app by its name, e.g. 'WhatsApp', 'Settings', 'Chrome'.",
                 obj("name" to str("App name as shown on the home screen."), required = listOf("name"))))
             add(ToolSpec("wait", "Wait for something to load, then return the new screen.",
