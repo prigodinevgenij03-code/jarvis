@@ -12,17 +12,29 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Keeps a report of the last crash so the user can share it, since we can't attach a debugger to their phone. */
+/** Keeps a redacted report of the last crash locally; sharing always requires an explicit user action. */
 object CrashReporter {
     private fun file(context: Context) = File(context.filesDir, "last_crash.txt")
     private fun prefs(context: Context) = context.getSharedPreferences("crash", Context.MODE_PRIVATE)
+
+    // Crash messages and HTTP exceptions can contain credentials. Redact before persisting or sharing.
+    private val secretAssignments = Regex(
+        """(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|authorization|x-goog-api-key|xi-api-key)\s*["']?\s*[:=]\s*["']?)(?:Bearer\s+)?([^"'\s,;&}]+)"""
+    )
+    private val bearer = Regex("""(?i)(\bBearer\s+)[A-Za-z0-9._~+/-]+=*""")
+    private val knownKeyFormats = Regex("""\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,})\b""")
+
+    internal fun redact(text: String): String = text
+        .replace(secretAssignments) { it.groupValues[1] + "[REDACTED]" }
+        .replace(bearer) { it.groupValues[1] + "[REDACTED]" }
+        .replace(knownKeyFormats, "[REDACTED]")
 
     fun install(app: Application) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
                 val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
-                file(app).writeText(header(app) + "Thread: ${thread.name}\n\n$trace")
+                file(app).writeText(redact(header(app) + "Thread: ${thread.name}\n\n$trace"))
             }
             previous?.uncaughtException(thread, error)
         }
@@ -30,7 +42,7 @@ object CrashReporter {
 
     /** The last unreported crash, including native crashes Android recorded (Android 11+), or null. */
     fun pending(context: Context): String? {
-        file(context).takeIf { it.exists() }?.readText()?.let { return it }
+        file(context).takeIf { it.exists() }?.readText()?.let { return redact(it) }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val am = context.getSystemService(ActivityManager::class.java)
         val exit = runCatching { am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() }.getOrNull() ?: return null
@@ -44,8 +56,8 @@ object CrashReporter {
         }
         val trace = if (exit.reason == ApplicationExitInfo.REASON_ANR)
             runCatching { exit.traceInputStream?.bufferedReader()?.readText()?.take(6000) }.getOrNull().orEmpty() else ""
-        return header(context) + "$kind at ${fmt(exit.timestamp)}\nProcess: ${exit.processName}\n" +
-            "Details: ${exit.description ?: "none"}\nStatus: ${exit.status}\n" + (if (trace.isNotEmpty()) "\n$trace" else "")
+        return redact(header(context) + "$kind at ${fmt(exit.timestamp)}\nProcess: ${exit.processName}\n" +
+            "Details: ${exit.description ?: "none"}\nStatus: ${exit.status}\n" + (if (trace.isNotEmpty()) "\n$trace" else ""))
     }
 
     fun dismiss(context: Context) {

@@ -45,25 +45,43 @@ class MemoryStoreTest {
     }
 
     @Test
-    fun styleNotesAlwaysGoToThePrompt_otherNotesOnlyToLocalModels() {
+    fun noSavedNotesReachCloudUnlessSharingIsEnabled() {
         store.addFact("I prefer short answers", true)
         store.addFact("my wifi name is HomeNet", false)
         val local = store.promptContext("what is my wifi name", toLocal = true, shareWithCloud = false)
         assertTrue(local.contains("short answers"))
         assertTrue(local.contains("HomeNet"))
         val cloud = store.promptContext("what is my wifi name", toLocal = false, shareWithCloud = false)
-        assertTrue(cloud.contains("short answers"))
+        assertFalse(cloud.contains("short answers"))
         assertFalse(cloud.contains("HomeNet"))
         val sharedCloud = store.promptContext("what is my wifi name", toLocal = false, shareWithCloud = true)
         assertTrue(sharedCloud.contains("HomeNet"))
     }
 
     @Test
+    fun privateIdentifiersAndAccessCodesAreNeverPersisted() {
+        assertTrue(store.addFact("verification code 123456", false) < 0)
+        assertTrue(store.addFact("my email is user@example.com", false) < 0)
+        assertTrue(store.addFact("my phone is +1 (415) 555-0132", false) < 0)
+        assertTrue(store.addFact("locker code is 4821", false) < 0)
+        store.addAlias("user@example.com", "com.example.app", "Example")
+        store.addPhraseCorrection("my pin is 1234", "open maps")
+        store.addTask("verification code 123456", true)
+
+        val task = store.startTask("open maps", forContext = true)!!
+        store.appendStep(task, "Email user@example.com")
+        store.appendStep(task, "Opened Maps.")
+        assertEquals(listOf("Received the command.", "Opened Maps."), store.steps(task))
+        assertTrue(store.all().none { it.title.contains("user@example.com") || it.title.contains("4821") })
+        assertTrue(store.search("email").isEmpty())
+    }
+
+    @Test
     fun editingAndForgetting() {
-        val id = store.addFact("my locker code is on the fridge", false)
-        store.updateFact(id, "my locker code is in the drawer")
-        assertEquals(listOf("my locker code is in the drawer"), store.search("locker code").map { it.text })
-        assertEquals(1, store.forget("locker"))
+        val id = store.addFact("my gym bag is on the fridge", false)
+        store.updateFact(id, "my gym bag is in the drawer")
+        assertEquals(listOf("my gym bag is in the drawer"), store.search("gym bag").map { it.text })
+        assertEquals(1, store.forget("gym bag"))
         assertTrue(store.all().isEmpty())
         assertEquals(0, store.forget("locker"))
     }

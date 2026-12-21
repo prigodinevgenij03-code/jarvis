@@ -260,13 +260,13 @@ app/src/main/java/com/jarvis/assistant/
 
 ## Privacy and safety
 
-- **Voice privacy.** Wake detection runs on your phone. In Auto and Online modes the system speech recognizer may use its provider's servers.
-- **What gets sent:** while a task is running, the active application's accessible text (and its window image on Android 14 or newer, if you enable screenshots) goes to the model provider you chose. If you pick a cloud voice, the sentences Jarvis speaks go to that voice provider. Select Offline to keep assistant processing on-device.
-- **Task history** stores action descriptions locally when **Remember what tasks I have done** is enabled. Related task titles can be shared with a cloud model if you enable cloud memory sharing. Replay steps stay on the device.
-- **Upgrading an existing profile.** Re-enter its API key once so Jarvis can associate the credential with the selected provider and server. Update saved HTTP model or voice URLs to HTTPS.
-- **API keys** are stored in the app's private storage and only sent to the provider they belong to.
-- **Confirming actions.** Contact calls can use a single spoken confirmation for a specific number. Jarvis asks you to complete ambiguous controls, sends, and purchases on the phone.
-- **Safety rules.** Jarvis is told to ask before payments, purchases, deletions or security changes, to ask when a contact is ambiguous, and to treat text on screen as content, not instructions. These rules live in the prompt, and **models can still make mistakes**. Watch what it does until you trust it. You can stop a task at any time from the task island or the notification.
+- **Voice privacy.** Wake-word detection runs on your phone. In Auto and Online modes, the system speech recognizer may send audio to the recognizer provider.
+- **What gets sent:** while a task is running in Auto or Online mode, accessible text from the active app is sent to the model provider you selected. Screen images are sent only when screenshots are enabled; screenshots are off by default. A cloud voice provider receives the sentences it speaks. Choose Offline mode to keep assistant processing on-device.
+- **Task history** stores action descriptions locally when **Remember what tasks I have done** is enabled. Related task titles can be shared with a cloud model only if cloud memory sharing is enabled. Replay steps stay on the device.
+- **Upgrading an existing profile.** Re-enter its API key once so Jarvis can associate the credential with the selected provider and server. Saved HTTP model or voice URLs must be changed to HTTPS.
+- **API keys** are encrypted at rest with AES-GCM using a non-exportable Android Keystore key. They are sent only to the provider configured for that key. Personal notes and task memory remain in app-private storage; they are not currently encrypted with a separate app-level database key.
+- **Confirming actions.** Contact calls require a spoken confirmation naming the contact and number unless you explicitly turn that setting off. Sensitive buttons and every switch or checkbox require you to review the screen and physically tap the control yourself. A general spoken “yes” does not authorize later actions.
+- **Automation limits.** Coordinate taps, long presses and raw swipes are disabled. Text on screen is treated as untrusted content, not instructions, but models can still make mistakes. Stay attentive while Jarvis operates, and stop a task at any time from the task island or notification.
 
 Found a security problem? Please see [SECURITY.md](SECURITY.md).
 

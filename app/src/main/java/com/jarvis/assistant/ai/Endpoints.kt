@@ -13,6 +13,15 @@ object Endpoints {
 
     fun secure(url: String): Boolean {
         val u = url.toHttpUrlOrNull() ?: return false
+        // Android's network security config permits cleartext only to these exact loopback hosts.
+        // Every LAN or internet endpoint must use HTTPS.
+        val trustedTransport = u.isHttps || (u.scheme == "http" && u.host in setOf("localhost", "127.0.0.1"))
+        return trustedTransport && u.username.isEmpty() && u.password.isEmpty() && u.query == null && u.fragment == null
+    }
+
+    /** Cloud voice requests can contain provider credentials, so they always require HTTPS, even on loopback. */
+    fun httpsOnly(url: String): Boolean {
+        val u = url.toHttpUrlOrNull() ?: return false
         return u.isHttps && u.username.isEmpty() && u.password.isEmpty() && u.query == null && u.fragment == null
     }
 

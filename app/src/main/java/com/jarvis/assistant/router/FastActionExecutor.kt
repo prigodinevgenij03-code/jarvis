@@ -22,6 +22,7 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.agent.SensitiveActions
 import com.jarvis.assistant.ai.AiMode
+import com.jarvis.assistant.ai.Connectivity
 import com.jarvis.assistant.apps.AppAction
 import com.jarvis.assistant.apps.ScreenItem
 import com.jarvis.assistant.apps.YouTubeAction
@@ -527,8 +528,16 @@ class FastActionExecutor(
                 rt.hasModel() -> Result(true, true, "The on-device model is already installed.")
                 s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> Result(true, true, "It's already downloading${if (s.percent >= 0) ", ${s.percent} percent done" else ""}.")
                 else -> {
-                    rt.startDownloadIfNeeded(allowMobileData = true) // the user asked for it explicitly
-                    Result(true, true, "Starting the download of the on-device model, about 1 gigabyte. I'll tell you when it's ready.")
+                    val allowMobileData = settings.downloadModelOnMobile
+                    rt.startDownloadIfNeeded(allowMobileData = allowMobileData)
+                    when {
+                        !Connectivity.isOnline(app) ->
+                            Result(true, false, "I haven't started the download. Connect to the internet and ask me again.")
+                        Connectivity.isMetered(app) && !allowMobileData ->
+                            Result(true, false, "I haven't started the 1 GB download because mobile-data downloads are disabled. Connect to Wi-Fi or enable mobile downloads in Settings.")
+                        else ->
+                            Result(true, true, "Starting the download of the on-device model, about 1 gigabyte. I'll tell you when it's ready.")
+                    }
                 }
             }
             RuntimeAction.STATUS -> Result(true, true, when (s.phase) {
@@ -545,10 +554,10 @@ class FastActionExecutor(
 
     private fun setLanguage(lang: String): Result {
         settings.speechLanguage = lang
-        return if (lang == "hi") {
-            Result(true, true, "Okay. I'll listen for Hindi and Hinglish with Google speech recognition, and answer in English.")
-        } else {
-            Result(true, true, "Okay. English with offline recognition.")
+        return when (lang) {
+            "hi" -> Result(true, true, "Okay. I'll listen for Hindi and Hinglish with Google speech recognition, and answer in English.")
+            "ru" -> Result(true, true, "Хорошо. Буду слушать русскую речь через распознавание Google и отвечать по-русски. В офлайн-режиме голосовые команды пока доступны только на английском.")
+            else -> Result(true, true, "Okay. English with offline recognition.")
         }
     }
 
@@ -560,14 +569,14 @@ class FastActionExecutor(
         return when (intent) {
             is MemoryIntent.TeachApp -> teach(store, intent)
             is MemoryIntent.TeachPhrase -> {
-                if (SensitiveFilter.isSensitive(intent.phrase) || SensitiveFilter.isSensitive(intent.meaning)) Result(true, false, SensitiveFilter.REFUSAL)
+                if (SensitiveFilter.isSensitiveScreenText(intent.phrase) || SensitiveFilter.isSensitiveScreenText(intent.meaning)) Result(true, false, SensitiveFilter.REFUSAL)
                 else {
                     store.addPhraseCorrection(intent.phrase, intent.meaning)
                     Result(true, true, "Got it. When I hear \"${intent.phrase}\", I'll understand \"${intent.meaning}\".")
                 }
             }
             is MemoryIntent.Remember -> {
-                if (SensitiveFilter.isSensitive(intent.text)) return Result(true, false, SensitiveFilter.REFUSAL)
+                if (SensitiveFilter.isSensitiveScreenText(intent.text)) return Result(true, false, SensitiveFilter.REFUSAL)
                 val id = store.addFact(intent.text, intent.style)
                 if (id >= 0) Result(true, true, if (intent.style) "Okay, I'll keep that in mind." else "Okay, I'll remember that.")
                 else Result(true, false, "I couldn't save that.")
@@ -587,6 +596,9 @@ class FastActionExecutor(
     }
 
     private fun teach(store: MemoryStore, t: MemoryIntent.TeachApp): Result {
+        if (SensitiveFilter.isSensitiveScreenText(t.phrase) || SensitiveFilter.isSensitiveScreenText(t.target)) {
+            return Result(true, false, SensitiveFilter.REFUSAL)
+        }
         val apps = installedApps()
         val target = AppMatcher.match(t.target, apps)
         val entry = target.app

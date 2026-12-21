@@ -46,6 +46,10 @@ class CrashSafetyTest {
         dir.mkdirs(); names.forEach { File(dir, it).writeText("not a real model") }
     }
 
+    private fun markVerified(dir: File, expectedSha256: String) {
+        File(dir, ModelDownloader.VERIFIED_MARKER).writeText(expectedSha256)
+    }
+
     private fun waitFor(timeoutMs: Long = 8000, cond: () -> Boolean): Boolean {
         val end = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < end) {
@@ -59,7 +63,9 @@ class CrashSafetyTest {
     @Test
     fun activateSurvivesWakeWordEngineFailing() {
         fakeInstall(WakeModel.dir(ctx), WakeModel.KEEP_FILES)
+        markVerified(WakeModel.dir(ctx), ModelDownloader.WAKE_SHA256)
         fakeInstall(SpeechModel.dir(ctx), SpeechModel.KEEP_FILES)
+        markVerified(SpeechModel.dir(ctx), ModelDownloader.SPEECH_SHA256)
         Settings(ctx).switchedOn = true
         assertTrue(WakeModel.isInstalled(ctx) && SpeechModel.isInstalled(ctx))
         val controller = Robolectric.buildService(JarvisService::class.java).create().startCommand(0, 1)
@@ -73,6 +79,7 @@ class CrashSafetyTest {
     @Test
     fun kokoroFailingFallsBackAndStillFinishesSpeaking() {
         fakeInstall(Kokoro.modelDir(ctx), listOf("voices.bin", "model.int8.onnx", "tokens.txt"))
+        markVerified(Kokoro.modelDir(ctx), ModelDownloader.KOKORO_SHA256)
         val speaker = Speaker(ctx)
         assertTrue(speaker.usingKokoro)
         var done = false
@@ -103,6 +110,23 @@ class CrashSafetyTest {
         assertTrue(report!!.contains("IllegalStateException: boom"))
         CrashReporter.dismiss(ctx)
         assertNull(CrashReporter.pending(ctx))
+    }
+
+    @Test
+    fun crashReportsRedactCredentialsBeforeSharing() {
+        val raw = """
+            Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345
+            api_key=sk-abcdefghijklmnopqrstuvwxyz123456
+            x-goog-api-key: AIza123456789012345678901234567890
+            password: hunter2
+            harmless=visible
+        """.trimIndent()
+        val safe = CrashReporter.redact(raw)
+        assertFalse(safe.contains("abcdefghijklmnopqrstuvwxyz012345"))
+        assertFalse(safe.contains("sk-abcdefghijklmnopqrstuvwxyz123456"))
+        assertFalse(safe.contains("AIza123456789012345678901234567890"))
+        assertFalse(safe.contains("hunter2"))
+        assertTrue(safe.contains("harmless=visible"))
     }
 
     @Test

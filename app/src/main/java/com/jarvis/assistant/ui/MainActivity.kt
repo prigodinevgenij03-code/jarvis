@@ -47,7 +47,10 @@ class MainActivity : AppCompatActivity() {
     fun goTo(tabId: Int) { ui.nav.selectedItemId = tabId }
 
     private fun show(fragment: Fragment) {
-        supportFragmentManager.beginTransaction().replace(R.id.pages, fragment).commit()
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(R.anim.fragment_enter, R.anim.fragment_exit, R.anim.fragment_enter, R.anim.fragment_exit)
+            .replace(R.id.pages, fragment)
+            .commit()
     }
 
     companion object {

@@ -1,0 +1,19 @@
+<resources>
+    <string name="plan_create">Создать событие</string>
+    <string name="plan_review">Проверьте план</string>
+    <string name="plan_title">Название события</string>
+    <string name="plan_place">Место</string>
+    <string name="plan_packing">Что взять с собой</string>
+    <string name="plan_choose_date">Выбрать дату</string>
+    <string name="plan_choose_time">Выбрать местное время</string>
+    <string name="plan_confirm_date">Подтвердить дату · %1$s</string>
+    <string name="plan_confirm_time">Выберите местное время для события «%1$s»</string>
+    <string name="plan_open">Открыть событие в календаре</string>
+    <string name="plan_reminder">Черновик напоминания о вещах · за 30 минут</string>
+    <string name="plan_bring">Взять с собой: %1$s</string>
+    <string name="plan_calendar_review">Проверьте каждый черновик, выберите уведомление и сохраните событие в календаре.</string>
+    <string name="plan_no_calendar">Не удалось открыть черновик ни в одном приложении календаря. Ваши изменения сохранены на этом экране.</string>
+    <string name="plan_clock_gap">В этот местный момент часы переводятся вперёд. Выберите другое время.</string>
+    <string name="plan_clock_overlap">Это местное время встречается дважды. Выберите часовой сдвиг UTC.</string>
+    <string name="plan_reopen">Снова откройте «Создать событие», чтобы проверить сообщение.</string>
+</resources>

@@ -56,20 +56,12 @@ class PhoneAgent(
     /** Short log of actions taken, so a fallback model can pick up where the last one stopped. */
     private val actionLog = mutableListOf<String>()
 
-    /** What was asked and answered just before, so follow-ups ("and tell her I'll be late") make sense. */
-    private var earlier = ""
 
     /**
      * Carries out [task]. [conversation] holds the previous requests and replies in this conversation
      * (oldest first), used only to understand references like "her" or "that one".
      */
     fun run(task: String, conversation: List<Pair<String, String>> = emptyList()): AgentResult {
-        earlier = if (conversation.isEmpty()) "" else
-            "Earlier in this conversation (oldest first):\n" +
-                conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
-                "\nUse this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
-                "continues the earlier one (for example \"search for X\" or \"open the first video\" after an app was opened), " +
-                "carry on from the current screen in that app instead of starting over.\n\n"
         val a11y = JarvisAccessibilityService.instance
             ?: return AgentResult(false, "I can't control the phone yet. Please turn on phone control in the Jarvis app.")
         userConfirmed = false
@@ -95,7 +87,7 @@ class PhoneAgent(
                 continue
             }
             if (index > 0) host.status("${models[index - 1].name} failed, switching to ${profile.name}…")
-            when (val outcome = runWith(a11y, task, profile, config, takingOver = index > 0)) {
+            when (val outcome = runWith(a11y, task, profile, config, takingOver = index > 0, conversation = conversation)) {
                 is Outcome.Done -> {
                     gate.report(profile, true)
                     return outcome.result
@@ -116,7 +108,14 @@ class PhoneAgent(
         data class ModelFailed(val message: String, val limited: Boolean = false) : Outcome
     }
 
-    private fun runWith(a11y: JarvisAccessibilityService, task: String, profile: ModelProfile, config: ProviderConfig, takingOver: Boolean): Outcome {
+    private fun runWith(
+        a11y: JarvisAccessibilityService,
+        task: String,
+        profile: ModelProfile,
+        config: ProviderConfig,
+        takingOver: Boolean,
+        conversation: List<Pair<String, String>>,
+    ): Outcome {
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
         val sessionStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -134,7 +133,9 @@ class PhoneAgent(
             "\n\nAnother assistant started this task and was interrupted. It already did these actions, in order:\n" +
                 actionLog.joinToString("\n") { "- $it" } + "\nCheck the current screen and continue from there; don't repeat anything already done (for example, don't send a message twice)."
         } else ""
-        var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y)}"
+        val localOrSharedContext = profile.runtimeClient != null || settings.shareMemoryWithCloud
+        val earlier = conversationContext(conversation, localOrSharedContext)
+        var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y, profile)}"
         var outputs = emptyList<ToolOutput>()
         var nudges = 0
 
@@ -179,7 +180,7 @@ class PhoneAgent(
                     return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Done.")))
                 }
                 if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
-                val output = execute(a11y, call)
+                val output = execute(a11y, call, profile)
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
                 results += output
                 actionLog += call.name
@@ -189,7 +190,7 @@ class PhoneAgent(
         return Outcome.Done(AgentResult(false, "I ran out of steps before finishing. The task may be partly done."))
     }
 
-    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall): ToolOutput {
+    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall, profile: ModelProfile): ToolOutput {
         val a = call.arguments
         host.status(describe(call))
         return try {
@@ -202,45 +203,27 @@ class PhoneAgent(
                     val id = a.getInt("element_id")
                     val label = a11y.labelOf(id)
                     val sensitive = SensitiveActions.needsConfirmation(label)
-                    if (settings.confirmSensitive && sensitive && !userConfirmed) {
-                        // Enforced here, not left to the model: nothing is sent, called or paid without a yes from the user.
-                        settleMs = 0
-                        "Blocked: tapping \"$label\" would send, call, pay or delete something. First use ask_user to confirm " +
-                            "with the user in one short question (who and what), then tap again if they say yes."
-                    } else {
-                        a11y.tap(id, { !host.isCancelled }, confirmed = true).also {
-                            if (sensitive) {
-                                userConfirmed = false // each send needs its own yes
-                                host.onIrreversible()
-                            }
-                        }
+                    // A generic spoken "yes" is not bound to the exact recipient and content.
+                    // Until a structured confirmation flow exists, the person must perform this final tap.
+                    a11y.tap(id, { !host.isCancelled }).also {
+                        if (sensitive && it == "Tapped by you.") host.onIrreversible()
                     }
                 }
                 "long_press" -> a11y.longPress(a.getInt("element_id"))
                 "tap_point" -> {
-                    val x = a.getDouble("x").toFloat()
-                    val y = a.getDouble("y").toFloat()
-                    val label = a11y.labelAt(x, y)
-                    // The same rule as tap: a Send, Call or Pay button under the point needs the user's yes first.
-                    if (settings.confirmSensitive && SensitiveActions.needsConfirmation(label) && !userConfirmed) {
-                        settleMs = 0
-                        "Blocked: that point is \"$label\", which would send, call, pay or delete something. First use ask_user to " +
-                            "confirm with the user, then tap again if they say yes."
-                    } else a11y.tapPoint(x, y).also {
-                        if (SensitiveActions.needsConfirmation(label)) { userConfirmed = false; host.onIrreversible() }
-                    }
+                    // Coordinate-only targets cannot be reliably identified or reviewed; fail closed.
+                    a11y.tapPoint(a.getDouble("x").toFloat(), a.getDouble("y").toFloat())
                 }
                 "swipe" -> if (a11y.swipe(
                         a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
                         a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
                         a.optLong("duration_ms", 400).coerceIn(50, 3000),
                     )) "Swiped." else "Swipe failed."
-                "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false),
-                    confirmed = userConfirmed || !settings.confirmSensitive)
+                "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false))
                 "scroll" -> a11y.scroll(a.optIntOrNull("element_id"), a.optString("direction", "down"))
                 "press_key" -> a.getString("key").let {
-                    if (it in setOf("back", "home", "recents", "notifications", "quick_settings")) a11y.pressKey(it)
-                    else "Only back, home, recents, notifications and quick_settings can be pressed."
+                    if (it in setOf("back", "home", "recents")) a11y.pressKey(it)
+                    else "Only back, home and recents can be pressed by the AI agent."
                 }
                 "open_app" -> { settleMs = 2500; a11y.openApp(a.getString("name")) }
                 "wait" -> { settleMs = (a.optDouble("seconds", 2.0) * 1000).toLong().coerceIn(0, 15000); "Waited." }
@@ -250,14 +233,14 @@ class PhoneAgent(
                         settleMs = 0
                         val (jpeg, scale) = a11y.screenshot()
                         image = jpeg
-                        "Screenshot attached. It is scaled by $scale: to tap something you see in it, divide its " +
-                            "pixel coordinates by $scale and call tap_point with the result."
+                        "Screenshot attached for visual reference only. Coordinate taps are disabled; use a labeled screen element or ask the user to tap it."
                     }
                 }
                 "ask_user" -> {
                     settleMs = 0
                     val answer = host.ask(a.getString("question"))
-                    userConfirmed = SensitiveActions.isYes(answer)
+                    // A spoken affirmation is not reused as authorization for a later action.
+                    userConfirmed = false
                     answer?.let { "The user said: \"$it\"" } ?: "The user did not answer."
                 }
                 else -> {
@@ -279,13 +262,13 @@ class PhoneAgent(
                 waitMs = android.os.SystemClock.elapsedRealtime() - waitStartedAt
             }
             if (host.isCancelled || message == SensitiveActions.MANUAL) return ToolOutput(call.id, message)
-            val screen = observe(a11y)
+            val screen = observe(a11y, profile)
             Log.i(TAG, "tool=${call.name} action=${actionMs}ms wait=${waitMs}ms total=${android.os.SystemClock.elapsedRealtime() - toolStartedAt}ms")
             ToolOutput(call.id, "$message\n\n$screen", imageJpeg = image)
         } catch (e: Exception) {
             host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
             Log.w(TAG, "tool ${call.name} failed", e)
-            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y)}", isError = true)
+            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y, profile)}", isError = true)
         }
     }
 
@@ -303,7 +286,7 @@ class PhoneAgent(
         }
     }
 
-    private fun observe(a11y: JarvisAccessibilityService): String {
+    private fun observe(a11y: JarvisAccessibilityService, profile: ModelProfile): String {
         val startedAt = android.os.SystemClock.elapsedRealtime()
         if (host.isCancelled) return "Task stopped."
         val snapshot = a11y.readScreen(if (compact) COMPACT_ELEMENTS else 300)
@@ -311,7 +294,10 @@ class PhoneAgent(
         if (compact && screen.length > COMPACT_SCREEN_CHARS) screen = screen.take(COMPACT_SCREEN_CHARS) + "\n(screen list shortened)\n"
         Log.i(TAG, "screen_read=${android.os.SystemClock.elapsedRealtime() - startedAt}ms chars=${screen.length}")
         // Tips go before the screen marker, so they stay in the conversation when older screens are trimmed.
-        val tip = appTips?.forForeground(snapshot.foregroundPackage)?.let { "$it\n\n" }.orEmpty()
+        // App tips can contain personal details. Share them with a remote model only when the user explicitly
+        // enabled the same memory-sharing permission used for personal notes and history.
+        val maySharePrivateContext = profile.runtimeClient != null || settings.shareMemoryWithCloud
+        val tip = if (maySharePrivateContext) appTips?.forForeground(snapshot.foregroundPackage)?.let { "$it\n\n" }.orEmpty() else ""
         return "$tip${OpenAiCompatibleSession.SCREEN_MARKER} ===\n$screen"
     }
 
@@ -329,6 +315,19 @@ class PhoneAgent(
         private const val TAG = "PhoneAgent"
         private const val COMPACT_ELEMENTS = 80
         private const val COMPACT_SCREEN_CHARS = 4500
+
+        /** Recent conversation may contain personal details; remote models receive it only with explicit sharing permission. */
+        internal fun conversationContext(
+            conversation: List<Pair<String, String>>,
+            allowRemoteSharing: Boolean,
+        ): String {
+            if (!allowRemoteSharing || conversation.isEmpty()) return ""
+            return "Earlier in this conversation (oldest first):\n" +
+                conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
+                "\nUse this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
+                "continues the earlier one (for example \"search for X\" or \"open the first video\" after an app was opened), " +
+                "carry on from the current screen in that app instead of starting over.\n\n"
+        }
 
         /**
          * The fixed system prompt. It never contains the date, notes or memories, so it is identical on every request
@@ -355,8 +354,8 @@ $confirm- To search, type into the search box with press_enter true.
 You are Jarvis, a voice assistant that operates the user's Android phone on their behalf. The user gave you a spoken command; complete it by operating the phone like a person would.
 
 How you see the phone: after every action you receive a fresh list of the on-screen elements, window by window (the app, and the keyboard, dialogs or notification shade when they are open). Each line looks like
-  [12] Button "Send" desc="Send message" id=send {click} @(980,2100)
-The number in brackets is the element_id to pass to tap, long_press, type_text and scroll. Ids change after every action, so always use ids from the most recent screen. @(x,y) is the element's centre in screen pixels, for tap_point and swipe. If the element list is empty or doesn't show what you need (games, maps, images, custom-drawn apps), call look_at_screen for a screenshot when it is available.
+  [12] Button "Send" desc="Send message" id=send {click}
+The number in brackets is the element_id to pass to tap, type_text and scroll. Ids change after every action, so always use ids from the most recent screen. Coordinate taps, long presses and raw swipes are disabled. If the element list does not expose a usable control, ask the person to perform that action manually. A screenshot may be used for visual reference when explicitly enabled.
 
 Working method:
 - Take one action at a time and check the new screen before deciding the next one.
@@ -364,7 +363,7 @@ Working method:
 - To search, tap the app's search box or icon, type with type_text and press_enter true, then pick from the results on the new screen.
 - To find a contact or chat, prefer the app's search box over scrolling long lists.
 - If something unexpected shows up (a pop-up, permission dialog, update prompt, sign-in nag), deal with it sensibly or go back.
-- If an element is not clickable, tap its parent row, or use tap_point at its @(x,y).
+- If an element is not clickable, inspect its parent row. Do not use coordinate taps, long presses or raw swipes; ask the person to act manually when no safe labeled control exists.
 - If you get stuck, try another route (search, scroll, back, reopen the app) before giving up.
 
 Ask before acting when it matters:
@@ -396,15 +395,8 @@ When done, call finish with a one or two sentence summary written to be spoken a
                 "scroll", "Scroll a list or the whole screen. 'down' reveals content further down.",
                 obj("direction" to str("Direction to scroll.", listOf("up", "down", "left", "right")), "element_id" to int("Optional id of the list to scroll."), required = listOf("direction"))
             ))
-            if (!onPhone) {
-                add(ToolSpec("long_press", "Long-press an on-screen element.", obj("element_id" to int("Element id from the latest screen."), required = listOf("element_id"))))
-                add(ToolSpec("tap_point", "Tap at exact screen pixel coordinates. Prefer tap with an element_id when possible.",
-                    obj("x" to int("X in screen pixels."), "y" to int("Y in screen pixels."), required = listOf("x", "y"))))
-                add(ToolSpec("swipe", "Swipe between two points in screen pixels.",
-                    obj("x1" to int("Start x"), "y1" to int("Start y"), "x2" to int("End x"), "y2" to int("End y"), "duration_ms" to int("Default 400"), required = listOf("x1", "y1", "x2", "y2"))))
-            }
             add(ToolSpec("press_key", "Press a system button.",
-                obj("key" to str("Which button.", if (onPhone) listOf("back", "home", "recents") else listOf("back", "home", "recents", "notifications", "quick_settings")), required = listOf("key"))))
+                obj("key" to str("Which button.", listOf("back", "home", "recents")), required = listOf("key"))))
             add(ToolSpec("open_app", "Launch an installed app by its name, e.g. 'WhatsApp', 'Settings', 'Chrome'.",
                 obj("name" to str("App name as shown on the home screen."), required = listOf("name"))))
             add(ToolSpec("wait", "Wait for something to load, then return the new screen.",

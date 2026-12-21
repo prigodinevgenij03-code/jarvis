@@ -56,8 +56,15 @@ class SystemVoice(context: Context) : VoiceEngine {
             if (!initDone) { queued += text to onDone; return@post }
             if (!ready) { playbackFailed = true; onDone(); return@post }
             locale?.takeIf { it != appliedLocale }?.let { wanted ->
-                appliedLocale = wanted
-                if (tts.isLanguageAvailable(wanted) >= TextToSpeech.LANG_AVAILABLE) tts.language = wanted
+                // Language data is optional on Android devices. Keep the system's working default
+                // voice when the requested locale is unavailable; never skip the sentence.
+                val available = runCatching { tts.isLanguageAvailable(wanted) }
+                    .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                if (available >= TextToSpeech.LANG_AVAILABLE) {
+                    val selected = runCatching { tts.setLanguage(wanted) }
+                        .getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+                    if (selected >= TextToSpeech.LANG_AVAILABLE) appliedLocale = wanted
+                }
             }
             val id = UUID.randomUUID().toString()
             pending[id] = onDone

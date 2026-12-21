@@ -12,8 +12,28 @@ class SensitiveActionsTest {
     }
 
     @Test fun ordinaryControlsDoNot() {
-        for (label in listOf("", "Search", "Back", "Messages", "Calls", "Sender name", "Type a message", "Share your location settings".lowercase().replace("share", "view"))) {
+        assertTrue("blank labels fail closed", SensitiveActions.needsConfirmation(""))
+        for (label in listOf("Search", "Back", "Messages", "Calls", "Sender name", "Type a message", "View your location settings")) {
             assertFalse(label, SensitiveActions.needsConfirmation(label))
+        }
+        assertTrue("verb in a longer label is still sensitive", SensitiveActions.needsConfirmation("Button to send this message"))
+        assertTrue("sensitive parent action must apply to a benign child", SensitiveActions.needsConfirmation(listOf("Account holder", "Transfer money")))
+        assertTrue("unknown parent label must fail closed", SensitiveActions.needsConfirmation(listOf("John Smith", "")))
+        assertFalse("ordinary child and parent labels are allowed", SensitiveActions.needsConfirmation(listOf("John Smith", "Contact details")))
+        assertTrue("unlabelled switches still require manual review", SensitiveActions.needsManualReview(listOf("Notifications"), true))
+        assertTrue("labelled checkboxes still require manual review", SensitiveActions.needsManualReview(listOf("Receive updates"), true))
+        assertFalse("ordinary text controls remain automatable", SensitiveActions.needsManualReview(listOf("Open app"), false))
+        for (label in listOf(
+            "Отправить", "Отправить сообщение", "Позвонить", "Оплатить", "Подтвердить перевод",
+            "Перевести деньги", "Купить", "Заказать", "Удалить", "Разрешить", "Отключить защиту",
+            "Далее", "Продолжить", "Готово", "Сохранить", "Войти", "Зарегистрироваться",
+            "Подключить", "Согласен", "Загрузить",
+        )) assertTrue("Russian action must require confirmation: $label", SensitiveActions.needsConfirmation(label))
+        for (label in listOf("Login", "Sign in", "Register", "Connect", "Save", "Upload", "Download", "Checkout", "Agree")) {
+            assertTrue("Authentication/data submission must require confirmation: $label", SensitiveActions.needsConfirmation(label))
+        }
+        for (label in listOf("भेजें", "भुगतान", "हटाएं")) {
+            assertTrue("Hindi action must require confirmation: $label", SensitiveActions.needsConfirmation(label))
         }
     }
 

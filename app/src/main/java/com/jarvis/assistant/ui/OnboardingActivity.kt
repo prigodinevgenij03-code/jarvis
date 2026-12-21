@@ -29,6 +29,7 @@ class OnboardingActivity : AppCompatActivity() {
     private lateinit var ui: ActivityOnboardingBinding
     private lateinit var settings: Settings
     private var step = Step.WELCOME
+    private var lastAnimatedStep: Step? = null
     private var refreshDownloads: (() -> Unit)? = null
     private val onDownload: () -> Unit = { refreshDownloads?.invoke(); render() }
     private var autoAdvance: Runnable? = null
@@ -130,6 +131,21 @@ class OnboardingActivity : AppCompatActivity() {
         autoAdvance?.let { ui.root.removeCallbacks(it) }
         if (done && step in setOf(Step.MICROPHONE, Step.PHONE_CONTROL, Step.BACKGROUND, Step.DOWNLOADS)) {
             autoAdvance = Runnable { next() }.also { ui.root.postDelayed(it, 900) }
+        }
+        animateStepContent()
+    }
+
+    /** Calm fade-and-lift transition between onboarding steps. */
+    private fun animateStepContent() {
+        if (lastAnimatedStep == step) return
+        lastAnimatedStep = step
+        val views = listOf(ui.reactor, ui.stepIcon, ui.stepTitle, ui.stepBody, ui.stepExtra, ui.stepDone, ui.primaryButton, ui.skipButton)
+        views.filter { it.visibility == View.VISIBLE }.forEach { view ->
+            view.animate().cancel()
+            view.alpha = 0f
+            view.translationY = 8 * resources.displayMetrics.density
+            view.animate().alpha(1f).translationY(0f).setDuration(280)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
         }
     }
 

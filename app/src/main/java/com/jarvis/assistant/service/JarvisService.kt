@@ -447,7 +447,12 @@ class JarvisService : Service() {
         } else if (settings.aiMode == AiMode.OFFLINE || locked) {
             state = State.IDLE
             resumeListening()
-            update("Unlock Jarvis and type your command, or install offline English recognition.")
+            val message = when {
+                locked -> getString(R.string.unlock_to_type_command)
+                settings.speechLanguage == "ru" -> getString(R.string.ru_speech_offline_unavailable)
+                else -> getString(R.string.offline_english_asr_missing)
+            }
+            update(message)
         } else {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
@@ -558,7 +563,11 @@ class JarvisService : Service() {
                 if (isStale(id)) session.cancel()
                 // Speak the answer sentence by sentence while it is still being written.
                 val streamer = if (settings.streamReplies) {
-                    ReplyStreamer({ run -> main.post { run() } }, prepare = { speaker.prepare(it) }) { text, done ->
+                    ReplyStreamer(
+                        { run -> main.post { run() } },
+                        prepare = { speaker.prepare(it) },
+                        suppressEnglishPreamble = settings.speechLanguage == "ru",
+                    ) { text, done ->
                         cancelAck() // the answer has started: no acknowledgement over it
                         trace.mark("firstSpeech")
                         say(text, interruptible = true, then = done)

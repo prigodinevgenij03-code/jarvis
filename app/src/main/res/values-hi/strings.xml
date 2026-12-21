@@ -17,6 +17,10 @@
     <string name="voice">आवाज़</string>
     <string name="model">मॉडल</string>
     <string name="nav_home">होम</string>
+    <string name="accessibility_service_label">Jarvis फ़ोन नियंत्रण</string>
+    <string name="unlock_to_type_command">अपना फ़ोन अनलॉक करें, फिर अपना आदेश लिखें।</string>
+    <string name="ru_speech_offline_unavailable">इस बिल्ड में ऑफ़लाइन मोड में रूसी आवाज़ पहचान उपलब्ध नहीं है। Auto या Online मोड पर जाएँ, या अपना आदेश टाइप करें।</string>
+    <string name="offline_english_asr_missing">Jarvis अनलॉक करें और अपना आदेश टाइप करें, या ऑफ़लाइन अंग्रेज़ी वाक्-पहचान इंस्टॉल करें।</string>
     <string name="accessibility_description">जब आप आवाज़ से आदेश देते हैं, तो इससे Jarvis स्क्रीन पर दिख रही चीज़ें पढ़ पाता है और आपके लिए टैप, टाइप और स्क्रॉल कर पाता है। स्क्रीन की सामग्री Jarvis ऐप में आपके चुने गए AI प्रदाता को भेजी जाती है।</string>
     <string name="notif_stop_task">काम रोकें</string>
     <string name="notif_hide_island">आइलैंड छिपाएं</string>
@@ -63,6 +67,7 @@
     <string name="show_bubble">दूसरे ऐप्स के ऊपर तैरता बबल दिखाएं। बोलने के लिए टैप करें, कहीं भी खींचें, Jarvis खोलने के लिए दबाकर रखें। फ़ोन कंट्रोल चाहिए।</string>
     <string name="bubble_description">Jarvis से बात करें</string>
     <string name="allow_screenshots">विज़न मॉडल को स्क्रीनशॉट देखने दें</string>
+    <string name="allow_screenshots_hint">डिफ़ॉल्ट रूप से बंद। चालू करने पर, स्क्रीनशॉट चुने गए AI प्रदाता को भेजे जा सकते हैं। यदि पासवर्ड, सत्यापन कोड या भुगतान की जानकारी दिखाई दे, या स्क्रीन की सुरक्षित जाँच संभव न हो, तो स्क्रीनशॉट कैप्चर रोक दिया जाता है।</string>
     <string name="max_steps">हर काम के लिए ज़्यादा से ज़्यादा कदम</string>
     <string name="rerun_setup">सेटअप गाइड फिर से चलाएं</string>
     <string name="engine_kokoro">Kokoro · फ़ोन पर</string>
@@ -92,7 +97,9 @@
     <string name="which_ai">कौन-सा AI जवाब देगा</string>
     <string name="voice_command_language">बोले गए आदेशों की भाषा</string>
     <string name="confirm_sensitive">कॉल और संदेश से पहले पूछें</string>
+    <string name="confirm_sensitive_hint">बोली गई यह पुष्टि एक अतिरिक्त जाँच है। संवेदनशील बटनों को दबाने के लिए आपको फ़ोन पर स्वयं टैप करना होगा; बोला गया “हाँ” किसी बाद के कार्य की अनुमति देने के लिए दोबारा इस्तेमाल नहीं किया जाता।</string>
     <string name="share_memory_cloud">क्लाउड AI को मेरी यादें देखने दें</string>
+    <string name="share_memory_cloud_hint">डिफ़ॉल्ट रूप से बंद। चालू करने पर, सहेजे गए नोट, उत्तर देने की प्राथमिकताएँ, ऐप सुझाव और संबंधित कार्य इतिहास दूरस्थ AI मॉडल को भेजे जाने वाले अनुरोधों में शामिल हो सकते हैं।</string>
     <string name="autostart_local_model">फ़ोन वाला मॉडल अपने-आप शुरू करें</string>
     <string name="remember_tasks">मेरे किए गए काम याद रखें</string>
     <string name="use_embedded_model">Jarvis में बना ऑन-डिवाइस मॉडल इस्तेमाल करें</string>
@@ -105,6 +112,8 @@
     <string name="mode_offline">ऑफ़लाइन</string>
     <string name="lang_en">अंग्रेज़ी · ऑफ़लाइन</string>
     <string name="lang_hi">हिंदी / हिंग्लिश · Google</string>
+    <string name="lang_ru">रूसी · Google</string>
+    <string name="lang_ru_hint">Google की वाक्-पहचान रूसी भाषा सुनती है और इंटरनेट का उपयोग कर सकती है। इस बिल्ड में रूसी पहचान केवल Auto और Online मोड में उपलब्ध है; Offline वाक्-पहचान केवल अंग्रेज़ी का समर्थन करती है। रूसी जवाब फ़ोन में इंस्टॉल की गई रूसी सिस्टम आवाज़ में बोले जाते हैं।</string>
     <string name="runtime_unsupported">इस बिल्ड में ऑन-डिवाइस रनटाइम नहीं है। इसकी जगह Termux वाला मॉडल या आपके क्लाउड मॉडल इस्तेमाल होते हैं।</string>
     <string name="runtime_downloading_percent">ऑन-डिवाइस मॉडल डाउनलोड हो रहा है: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">ऑन-डिवाइस मॉडल डाउनलोड हो रहा है… (%1$s)</string>
@@ -120,6 +129,7 @@
     <string name="local_loading">फ़ोन वाला मॉडल (%1$s): लोड हो रहा है…</string>
     <string name="local_down">फ़ोन वाला मॉडल (%1$s): नहीं चल रहा। ज़रूरत पड़ने पर Jarvis इसे Termux से शुरू करता है।</string>
     <string name="mode_auto_hint">छोटे, आसान सवाल आपके फ़ोन वाले मॉडल से। मुश्किल, ताज़ा ख़बरों वाले या हिंदी सवाल इंटरनेट होने पर आपके क्लाउड मॉडल से।</string>
+    <string name="cloud_screen_hint">जब कोई क्लाउड या दूरस्थ मॉडल ऐप नियंत्रित करता है, Jarvis अनुरोध के साथ मौजूदा स्क्रीन का सुलभ टेक्स्ट और तत्वों के लेबल भेजता है। पासवर्ड फ़ील्ड, संपादन योग्य फ़ील्ड की सामग्री और पहचाने गए व्यक्तिगत पहचानकर्ताओं को पहले छिपाया जाता है। निजी ऐप्स के लिए Offline मोड या भरोसेमंद ऑन-डिवाइस मॉडल का उपयोग करें। स्क्रीनशॉट अलग विकल्प है और डिफ़ॉल्ट रूप से बंद है।</string>
     <string name="mode_online_hint">पहले क्लाउड मॉडल, इंटरनेट न हो तो फ़ोन वाला मॉडल।</string>
     <string name="mode_offline_hint">सिर्फ़ फ़ोन वाला मॉडल जवाब देता है। कुछ भी आपके फ़ोन से बाहर नहीं जाता।</string>
     <string name="lang_hi_hint">Google की आवाज़ पहचान इस्तेमाल होती है (Google ऐप चाहिए; यह इंटरनेट इस्तेमाल कर सकता है)। जगाने वाला शब्द अब भी ऑफ़लाइन काम करता है। जवाब अंग्रेज़ी में बोले जाते हैं।</string>
@@ -156,6 +166,7 @@
     <string name="enter_model_id">मॉडल ID डालें</string>
     <string name="testing">जांच हो रही है…</string>
     <string name="test_ok">✓ जुड़ गया। %1$s ने जवाब दिया: “%2$s”</string>
+    <string name="test_failed">✗ कनेक्शन विफल: %1$s</string>
     <string name="delete_model_title">%1$s हटाएं?</string>
     <string name="delete_model_message">Jarvis यह मॉडल इस्तेमाल करना बंद कर देगा।</string>
     <string name="help_anthropic">console.anthropic.com → API Keys पर API कुंजी बनाएं। कम मेहनत चुनने से फ़ोन के काम काफ़ी तेज़ होते हैं।</string>
@@ -244,4 +255,29 @@
     <string name="steps_load_failed">दर्ज कदम लोड नहीं हो सके।</string>
     <string name="no_steps">इस काम के लिए कोई कदम दर्ज नहीं हुआ।</string>
     <string name="step_of">कदम %1$d / %2$d\n\n%3$s</string>
+
+    <string name="task_step_command_received">कमांड मिल गया।</string>
+    <string name="task_step_phone_control_started">फोन नियंत्रण %1$s के साथ शुरू हुआ।</string>
+    <string name="task_step_answer_requested">%1$s से उत्तर माँगा गया।</string>
+    <string name="task_step_answer_received">उत्तर मिल गया।</string>
+    <string name="task_step_model_failed">मॉडल से उत्तर नहीं मिल सका।</string>
+    <string name="task_step_unknown_action">मॉडल ने अज्ञात कार्रवाई का अनुरोध किया।</string>
+    <string name="task_step_no_answer">कोई उत्तर नहीं मिला।</string>
+    <string name="task_step_user_answer_received">आपका उत्तर मिल गया।</string>
+    <string name="task_step_background">कार्य बैकग्राउंड में भेजा गया।</string>
+    <string name="task_step_youtube_search">YouTube पर खोज का अनुरोध किया गया।</string>
+    <string name="task_step_youtube_opened">YouTube खोला गया।</string>
+    <string name="task_step_video_found">खोज परिणामों में वीडियो मिला।</string>
+    <string name="task_step_video_tapped">वीडियो चुना गया।</string>
+    <string name="task_step_tapped_by_user">आपने टैप किया।</string>
+    <string name="task_step_tapped_field">टेक्स्ट फ़ील्ड चुना गया।</string>
+    <string name="task_step_focus_failed">फ़ील्ड चुनना संभव नहीं हुआ।</string>
+    <string name="task_step_text_typed">टेक्स्ट दर्ज किया गया।</string>
+    <string name="task_step_waited">प्रतीक्षा पूरी हुई।</string>
+    <string name="task_step_swiped">स्क्रॉल किया गया।</string>
+    <string name="task_step_swipe_failed">स्क्रॉल नहीं हो सका।</string>
+    <string name="task_step_tap_failed">आइटम पर टैप नहीं हो सका।</string>
+    <string name="task_step_stopped">कार्य रोक दिया गया।</string>
+    <string name="task_step_action_failed">%1$s चरण पूरा नहीं हो सका।</string>
+    <string name="task_step_app_opened">%1$s ऐप खोला गया।</string>
 </resources>

@@ -103,10 +103,73 @@ class PrivacyBoundaryTest {
         assertTrue(ScreenReader.containsSensitiveContent(root))
     }
 
+    @Test fun screenValuesAreRedactedBeforeTheyReachTheModel() {
+        assertEquals("[field contents hidden]", ScreenReader.redactValue("draft message", editable = true))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("verification code 123456", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("1234 5678 9012", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("user@example.com", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("+1 (415) 555-0132", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("DE89 3704 0044 0532 0130 00", editable = false))
+        assertEquals("Search the web", ScreenReader.redactValue("Search the web", editable = false))
+    }
+
+    @Test fun screenLabelsCannotEchoEditableMessageOrSearchContents() {
+        val privateDraft = setOf("Meet me at 19:30")
+        assertEquals(
+            "[field contents hidden]",
+            ScreenReader.redactValue("Message draft: Meet me at 19:30", editable = false, hiddenValues = privateDraft),
+        )
+        assertEquals(
+            "Message",
+            ScreenReader.redactValue("Message", editable = false, hiddenValues = privateDraft),
+        )
+    }
+
+    @Test fun screenshotsWithNonEmptyEditableFieldsAreBlocked() {
+        val root = AccessibilityNodeInfo.obtain()
+        root.isEditable = true
+        root.text = "Private message draft"
+        assertTrue(ScreenReader.containsSensitiveContent(root, blockNonEmptyEditable = true))
+        assertFalse(ScreenReader.containsSensitiveContent(root, blockNonEmptyEditable = false))
+    }
+
+    @Test fun privateNumbersAndVerificationCodesWithholdTheWholeWindow() {
+        val root = AccessibilityNodeInfo.obtain()
+        root.text = "Verification code 123456"
+        assertTrue(ScreenReader.containsSensitiveContent(root))
+        root.text = "Welcome back"
+        assertFalse(ScreenReader.containsSensitiveContent(root))
+    }
+
     @Test fun sensitiveAndUnidentifiedControlsRequireThePersonAtTheScreen() {
         assertTrue(SensitiveActions.canNavigate("Search", false))
         for (label in listOf("Send", "Pay now", "भेजें", "")) assertFalse(SensitiveActions.canNavigate(label, false))
         assertFalse(SensitiveActions.isYes("okay but change the number first"))
+    }
+
+    @Test fun recentConversationIsNotSharedWithRemoteModelsByDefault() {
+        val history = listOf(
+            "Open my bank app" to "Opened the bank app.",
+            "The verification code is 123456" to "I won't store that.",
+        )
+        assertEquals("", com.jarvis.assistant.agent.PhoneAgent.conversationContext(history, allowRemoteSharing = false))
+        val shared = com.jarvis.assistant.agent.PhoneAgent.conversationContext(history, allowRemoteSharing = true)
+        assertTrue(shared.contains("Open my bank app"))
+        assertTrue(shared.contains("123456"))
+        assertEquals("", com.jarvis.assistant.agent.PhoneAgent.conversationContext(emptyList(), allowRemoteSharing = true))
+    }
+
+    @Test fun phoneAgentDoesNotExposeRawGestureToolsToCloudModels() {
+        val names = com.jarvis.assistant.agent.PhoneAgent.toolSpecs(onPhone = false, screenshots = true).map { it.name }
+        assertTrue("tap" in names)
+        assertTrue("scroll" in names)
+        assertFalse("tap_point" in names)
+        assertFalse("long_press" in names)
+        assertFalse("swipe" in names)
+        val pressKey = com.jarvis.assistant.agent.PhoneAgent.toolSpecs(onPhone = false, screenshots = true)
+            .single { it.name == "press_key" }
+        val allowedKeys = pressKey.parameters.getJSONObject("properties").getJSONObject("key").getJSONArray("enum")
+        assertEquals(listOf("back", "home", "recents"), (0 until allowedKeys.length()).map { allowedKeys.getString(it) })
     }
 
     @Test fun runtimeWithoutOwnedChildCannotConnect() {

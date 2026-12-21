@@ -15,6 +15,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.ModelProfile
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.TestCredentialKey
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,6 +35,7 @@ class ScreenshotTest {
 
     @Before
     fun setUp() {
+        TestCredentialKey.install()
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
     }
 

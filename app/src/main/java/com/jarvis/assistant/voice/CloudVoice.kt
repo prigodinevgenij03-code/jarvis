@@ -146,7 +146,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
     /** Builds the provider's request for raw 16-bit mono PCM. Returns the request and its sample rate. */
     private fun request(c: CloudVoiceConfig, text: String, speed: Float): Pair<Request, Int> {
         val preset = com.jarvis.assistant.CLOUD_VOICES.first { it.id == c.id }
-        require(com.jarvis.assistant.ai.Endpoints.secure(c.baseUrl) &&
+        require(com.jarvis.assistant.ai.Endpoints.httpsOnly(c.baseUrl) &&
             (preset.editableUrl || com.jarvis.assistant.ai.Endpoints.sameOrigin(c.baseUrl, preset.defaultBaseUrl))) {
             "Use a trusted HTTPS voice endpoint."
         }
@@ -210,13 +210,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
 
     private fun problem(c: CloudVoiceConfig, code: Int, body: String): String {
         if (c.id == "gemini" && code == 404) GeminiModels.forgetSpeech(c.apiKey)
-        val detail = runCatching {
-            val o = JSONObject(body)
-            o.optJSONObject("error")?.optString("message")?.takeIf { it.isNotBlank() }
-                ?: o.optJSONObject("detail")?.optString("message")?.takeIf { it.isNotBlank() }
-                ?: o.optString("message").takeIf { it.isNotBlank() }
-                ?: o.optString("detail").takeIf { it.isNotBlank() }
-        }.getOrNull() ?: body.take(160)
+        // Do not surface raw provider error bodies: some gateways echo request fields or credentials.
         val hint = when (code) {
             401, 403 -> "check the API key"
             402 -> "the account is out of credit"
@@ -224,7 +218,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
             429 -> "too many requests; try again shortly"
             else -> "error $code"
         }
-        return "${name(c)}: $hint. $detail".trim()
+        return "${name(c)}: $hint.".trim()
     }
 
     private fun name(c: CloudVoiceConfig) = com.jarvis.assistant.CLOUD_VOICES.firstOrNull { it.id == c.id }?.name ?: c.id

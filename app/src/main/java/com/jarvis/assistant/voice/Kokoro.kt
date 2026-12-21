@@ -44,8 +44,9 @@ object Kokoro {
     ) + com.jarvis.assistant.persona.Persona.ALL_GREETINGS + com.jarvis.assistant.persona.Persona.ACKNOWLEDGEMENTS
 
     fun modelDir(context: Context) = File(context.filesDir, "kokoro")
-    fun isInstalled(context: Context) =
-        File(modelDir(context), "voices.bin").exists() && File(modelDir(context), "model.int8.onnx").exists()
+    fun isInstalled(context: Context) = ModelDownloader.isVerified(
+        modelDir(context), setOf("voices.bin", "model.int8.onnx"), ModelDownloader.KOKORO_SHA256,
+    )
 
     // Speech is made on one thread and played on another, so the next piece is made while this one plays.
     private val worker = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "kokoro").apply { priority = Thread.MAX_PRIORITY } }
