@@ -120,13 +120,30 @@ class Settings(context: Context) {
 
     /** Free-form facts the agent should know, e.g. "My wife is saved as 'Amaka' in WhatsApp". */
     var personalNotes: String
-        get() = prefs.getString("notes", "")!!
-        set(v) = prefs.edit().putString("notes", v).apply()
+        get() = readEncryptedTextPreference("notes")
+        set(v) = writeEncryptedTextPreference("notes", v)
 
     /** The user's own app tips, one per line as "App name: tip". See [com.jarvis.assistant.agent.AppTips]. */
     var appTips: String
-        get() = prefs.getString("app_tips", "")!!
-        set(v) = prefs.edit().putString("app_tips", v).apply()
+        get() = readEncryptedTextPreference("app_tips")
+        set(v) = writeEncryptedTextPreference("app_tips", v)
+
+    /**
+     * Personal notes and app tips can contain private information too. Migrate older plaintext
+     * preferences once, then keep them encrypted with the same non-exportable Keystore key as API keys.
+     */
+    private fun readEncryptedTextPreference(key: String): String {
+        val stored = prefs.getString(key, "").orEmpty()
+        val plain = SecureKeyStore.decrypt(prefsContext, stored)
+        if (stored.isNotEmpty() && !SecureKeyStore.isEncrypted(stored)) {
+            prefs.edit().putString(key, SecureKeyStore.encrypt(prefsContext, plain)).commit()
+        }
+        return plain
+    }
+
+    private fun writeEncryptedTextPreference(key: String, value: String) {
+        prefs.edit().putString(key, SecureKeyStore.encrypt(prefsContext, value)).apply()
+    }
 
     /** Show the task island at the top of the screen while Jarvis works. */
     var showIsland: Boolean
