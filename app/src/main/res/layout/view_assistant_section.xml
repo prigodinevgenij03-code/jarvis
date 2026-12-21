@@ -90,6 +90,13 @@
                 android:textColor="@color/text"
                 tools:ignore="HardcodedText" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/share_memory_cloud_hint"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/autoStartSwitch"
                 android:layout_width="match_parent"
