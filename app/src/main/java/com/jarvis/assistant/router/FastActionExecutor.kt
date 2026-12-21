@@ -152,7 +152,7 @@ class FastActionExecutor(
             Result(true, msg.startsWith("Tapped"), if (msg.startsWith("Tapped")) "Элемент на экране нажат." else msg, irreversible = msg == "Tapped by you.")
         }
         is FastCommand.TypeText -> withPhoneControl { svc ->
-            val msg = try { svc.typeText(null, cmd.text, false) } catch (e: IllegalStateException) { e.message ?: "No text field is focused." }
+            val msg = try { svc.typeText(null, cmd.text, false) } catch (e: IllegalStateException) { e.message ?: "Не выбрано поле ввода. Сначала нажмите на нужное поле." }
             Result(true, msg.startsWith("Typed"), if (msg.startsWith("Typed")) "Текст введён." else msg)
         }
         FastCommand.Screenshot -> withPhoneControl { svc ->
@@ -519,7 +519,7 @@ class FastActionExecutor(
         if (!resolver.hasCallPermission()) {
             askForPermissions()
             val r = dialInstead(contact, number)
-            return r.copy(message = if (r.success) "I'm not allowed to place calls yet, so I opened the dialer with ${contact.name}'s number. Tap call." else r.message)
+            return r.copy(message = if (r.success) "Пока нет разрешения на автоматический вызов, поэтому я открыл набор номера контакта «${contact.name}». Нажмите кнопку вызова самостоятельно." else r.message)
         }
         if (!startIntent(Intent(Intent.ACTION_CALL, uriFor(number)))) return Result(true, false, "Не удалось начать вызов контакта «${contact.name}».")
         if (!resolver.hasPhoneStatePermission()) {
