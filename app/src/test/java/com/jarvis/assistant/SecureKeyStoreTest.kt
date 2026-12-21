@@ -129,6 +129,22 @@ class SecureKeyStoreTest {
     }
 
     @Test
+    fun encryptsPersonalNotesAndMigratesLegacyPlaintext() {
+        val settings = Settings(context)
+        settings.personalNotes = "My family contact is saved under a private nickname"
+        val encrypted = preferences.getString("notes", "").orEmpty()
+        assertTrue(encrypted.startsWith("enc:v1:"))
+        assertFalse(encrypted.contains("private nickname"))
+        assertEquals("My family contact is saved under a private nickname", settings.personalNotes)
+
+        preferences.edit().putString("notes", "legacy personal note").commit()
+        assertEquals("legacy personal note", settings.personalNotes)
+        val migrated = preferences.getString("notes", "").orEmpty()
+        assertTrue(migrated.startsWith("enc:v1:"))
+        assertFalse(migrated.contains("legacy personal note"))
+    }
+
+    @Test
     fun oldPlaintextProfileKeyIsRewrittenWhenRead() {
         val legacy = ModelProfile(
             name = "Old",
