@@ -429,12 +429,12 @@ class JarvisService : Service() {
      */
     private fun listen(promptIfQuiet: Boolean, followUp: Boolean = false, interrupted: Boolean = false) {
         state = State.LISTENING_COMMAND
-        update("Listening…")
+        update("Слушаю…")
         speaker.warmUp() // load the voice now, so the reply has no delay
         island { it.listening(if (useOfflineAsr) ({ voice.partialText }) else null, { voice.level }) }
         if (useOfflineAsr) {
             voice.start()
-            // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
+            // Keeps transcribing from the wake word on, so "Привет, Джарвис, позвони..." works in one breath.
             voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
             if (promptIfQuiet) main.postDelayed({
                 // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
@@ -467,8 +467,8 @@ class JarvisService : Service() {
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
     private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
 
-    /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
-    private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
+    /** Russian commands use the on-device T-one model; external recognition is opt-in only. */
+    private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "ru"
 
     private fun googleLanguage(): String = ReplyLanguage.recognizerTag(settings.speechLanguage)
 
