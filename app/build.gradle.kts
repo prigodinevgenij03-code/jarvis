@@ -22,7 +22,8 @@ android {
         abi {
             isEnable = true
             reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            // Target device: modern 64-bit ARM. Omitting other ABIs shortens the native build and APK size.
+            include("arm64-v8a")
             isUniversalApk = true
         }
     }
