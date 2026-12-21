@@ -101,7 +101,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     // ---- Observation ----
 
     private fun requireUnlocked() {
-        check(!getSystemService(KeyguardManager::class.java).isKeyguardLocked) { "Unlock the device to continue." }
+        check(!getSystemService(KeyguardManager::class.java).isKeyguardLocked) { "Разблокируйте телефон, чтобы продолжить." }
     }
 
     fun readScreen(maxElements: Int = 300): ScreenSnapshot {
@@ -127,7 +127,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     @RequiresApi(Build.VERSION_CODES.R)
     fun screenshot(maxWidth: Int = 720): Pair<ByteArray, Float> {
         requireUnlocked()
-        check(Settings(this).allowScreenshots) { "Screenshots are turned off in Settings." }
+        check(Settings(this).allowScreenshots) { "Снимки экрана отключены в настройках." }
         // A screenshot contains pixels, not just accessible labels. Fail closed if any visible window
         // contains a password, verification code, card/account number or other value flagged as private.
         val windowsToInspect = runCatching {
@@ -135,14 +135,14 @@ class JarvisAccessibilityService : AccessibilityService() {
                 window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
             }
         }.getOrElse { throw IllegalStateException("Could not inspect visible windows safely.") }
-        check(windowsToInspect.isNotEmpty()) { "Screenshots are blocked because the visible screen could not be inspected." }
+        check(windowsToInspect.isNotEmpty()) { "Снимок экрана заблокирован: не удалось безопасно проверить содержимое дисплея." }
         val privateContentVisible = windowsToInspect.any { window ->
             runCatching {
                 val root = window.root ?: return@runCatching true
                 ScreenReader.containsSensitiveContent(root, failClosedOnLimit = true, blockNonEmptyEditable = true)
             }.getOrDefault(true)
         }
-        check(!privateContentVisible) { "Screenshots are blocked while private information is visible." }
+        check(!privateContentVisible) { "Снимок экрана заблокирован, пока на экране видна личная информация." }
         val latch = CountDownLatch(1)
         var result: Pair<ByteArray, Float>? = null
         var error: String? = null
@@ -152,7 +152,7 @@ class JarvisAccessibilityService : AccessibilityService() {
                 val hw = Bitmap.wrapHardwareBuffer(shot.hardwareBuffer, shot.colorSpace)
                 val full = hw?.copy(Bitmap.Config.ARGB_8888, false)
                 shot.hardwareBuffer.close()
-                if (full == null) { error = "could not decode screenshot"; latch.countDown(); return }
+                if (full == null) { error = "Не удалось обработать снимок экрана."; latch.countDown(); return }
                 val scale = (maxWidth.toFloat() / full.width).coerceAtMost(1f)
                 val scaled = Bitmap.createScaledBitmap(full, (full.width * scale).toInt(), (full.height * scale).toInt(), true)
                 val bytes = ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
@@ -161,12 +161,12 @@ class JarvisAccessibilityService : AccessibilityService() {
             }
 
             override fun onFailure(errorCode: Int) {
-                error = "screenshot failed (code $errorCode)"
+                error = "Не удалось сделать снимок экрана (код $errorCode)."
                 latch.countDown()
             }
         })
         latch.await(5, TimeUnit.SECONDS)
-        return result ?: throw IllegalStateException(error ?: "screenshot timed out")
+        return result ?: throw IllegalStateException(error ?: "Время ожидания снимка экрана истекло.")
     }
 
     // ---- Actions ----
@@ -177,10 +177,10 @@ class JarvisAccessibilityService : AccessibilityService() {
      */
     fun tap(id: Int, canAct: () -> Boolean): String {
         val node = element(id)
-        if (!canAct()) return "Task stopped."
+        if (!canAct()) return "Задача остановлена."
         if (node.isEditable) {
             return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                "Tapped text field." else "Could not focus field."
+                "Поле ввода выбрано." else "Не удалось активировать поле ввода."
         }
 
         // Resolve the actual clickable ancestor before deciding whether the tap is safe. A benign child
@@ -192,7 +192,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             if (target.isClickable) break
             target = target.parent
         }
-        val displayLabel = labels.filter { it.isNotBlank() }.distinct().joinToString(" / ").ifBlank { "unknown control" }
+        val displayLabel = labels.filter { it.isNotBlank() }.distinct().joinToString(" / ").ifBlank { "неизвестный элемент" }
         val checkable = node.isCheckable || target?.isCheckable == true
         if (SensitiveActions.needsManualReview(labels, checkable)) {
             return waitForUserTap(target ?: node, displayLabel, canAct)
@@ -235,7 +235,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         try {
             android.os.Handler(mainLooper).post {
                 if (canAct() && review === pending) android.widget.Toast.makeText(this,
-                    "Review the screen and tap ${label.take(60).ifBlank { "the control" }} to continue.", android.widget.Toast.LENGTH_LONG).show()
+                    "Проверьте экран и нажмите «${label.take(60).ifBlank { "этот элемент" }}», чтобы продолжить.", android.widget.Toast.LENGTH_LONG).show()
             }
             val end = SystemClock.elapsedRealtime() + 30_000
             while (canAct() && SystemClock.elapsedRealtime() < end) {
@@ -253,8 +253,8 @@ class JarvisAccessibilityService : AccessibilityService() {
         val node = element(id)
         val item = ScreenItem(id, (node.contentDescription ?: node.text)?.toString().orEmpty(), node.isClickable)
         check(node.packageName == YouTubeAction.packageName && YouTubeAction.pickResult(listOf(item)) == item &&
-            YouTubeAction.titleOf(item) == title) { "Video result changed." }
-        return if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Tapped video." else "Tap failed."
+            YouTubeAction.titleOf(item) == title) { "Результат YouTube изменился." }
+        return if (node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) "Видео открыто." else "Не удалось открыть видео."
     }
 
     /**
@@ -264,22 +264,22 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun typeText(id: Int?, text: String, submit: Boolean): String {
         val target = id ?: readScreen().elements.entries.firstOrNull { it.value.isFocused && it.value.isEditable }?.key
             ?: findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { focused -> snapshot?.elements?.entries?.firstOrNull { it.value == focused }?.key }
-            ?: error("No text field is focused. Tap the field first, or pass its element_id.")
+            ?: error("Не выбрано поле ввода. Сначала нажмите на поле или укажите его идентификатор.")
         val node = element(target)
-        check(node.isEditable) { "Element [$target] is not a text field." }
+        check(node.isEditable) { "Элемент [$target] не является полем ввода." }
         if (com.jarvis.assistant.memory.SensitiveFilter.isSensitiveInput(text)) {
-            return "This looks like a password, verification code, or private financial detail. Enter it yourself on the phone."
+            return "Похоже, это пароль, код подтверждения или финансовые данные. Введите их самостоятельно на телефоне."
         }
         if (!node.isFocused) node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         val args = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
-        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Could not type into that element (is it a text field?)."
+        if (!node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return "Не удалось ввести текст в этот элемент."
         if (!submit) return "Typed text."
         if (!SensitiveActions.isSearchField(node)) {
-            return "Typed text. Enter was not pressed because this may send it; tap the search button yourself instead."
+            return "Текст введён. Клавиша Enter не нажата, поскольку она может отправить сообщение. Нажмите кнопку поиска вручную."
         }
         val entered = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
-        return if (entered) "Typed text and pressed enter." else "Typed text, but could not press enter; tap the search button instead."
+        return if (entered) "Текст введён, поиск запущен." else "Текст введён, но поиск не запущен. Нажмите кнопку поиска вручную."
     }
 
     fun scroll(id: Int?, direction: String): String {
@@ -294,7 +294,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         val action = if (direction in setOf("down", "right")) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
         if (scrollable?.performAction(action) == true) return "Scrolled $direction."
         // Raw touch swipes are disabled because their effect cannot be reliably reviewed.
-        return "Scroll unavailable in this view; use the app's visible scroll controls."
+        return "Прокрутка недоступна в этом окне. Используйте видимые элементы прокрутки приложения."
     }
 
     fun pressKey(key: String): String {
@@ -307,9 +307,9 @@ class JarvisAccessibilityService : AccessibilityService() {
             "quick_settings" -> GLOBAL_ACTION_QUICK_SETTINGS
             "screenshot" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) GLOBAL_ACTION_TAKE_SCREENSHOT else return "Screenshots by voice need Android 9 or newer."
             "lock" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) GLOBAL_ACTION_LOCK_SCREEN else return "Locking by voice needs Android 9 or newer."
-            else -> return "Unknown key '$key'."
+            else -> return "Неизвестная клавиша: '$key'."
         }
-        return if (performGlobalAction(action)) "Pressed $key." else "Could not press $key."
+        return if (performGlobalAction(action)) "Команда выполнена: $key." else "Не удалось выполнить команду: $key."
     }
 
     /** Launches the best-matching installed app by its visible name (or package name). */
@@ -324,13 +324,13 @@ class JarvisAccessibilityService : AccessibilityService() {
         val match = apps.firstOrNull { it.first.lowercase() == q || it.second.lowercase() == q }
             ?: apps.firstOrNull { it.first.lowercase().startsWith(q) }
             ?: apps.firstOrNull { it.first.lowercase().contains(q) || q.contains(it.first.lowercase()) }
-            ?: return "No installed app matches '$name'. Installed apps include: " +
+            ?: return "Не найдено установленное приложение «$name». Среди установленных приложений: " +
                 apps.map { it.first }.sorted().take(80).joinToString(", ")
         val intent = pm.getLaunchIntentForPackage(match.second)
-            ?: return "'${match.first}' has no launch screen."
+            ?: return "У приложения «${match.first}» нет доступного экрана запуска."
         // Accessibility services are allowed to start activities from the background.
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
-        return "Opened ${match.first} (${match.second})."
+        return "Открыл приложение «${match.first}»."
     }
 
     /** Starts [intent] from the background (accessibility services are allowed to). False if nothing can handle it. */
@@ -375,7 +375,7 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun tapByText(text: String, canAct: () -> Boolean): String {
         val seen = readScreen()
         val matches = seen.elements.filterValues { (it.text ?: it.contentDescription)?.toString().equals(text, ignoreCase = true) }
-        val id = matches.keys.singleOrNull() ?: return "Choose the control on your phone."
+        val id = matches.keys.singleOrNull() ?: return "Выберите нужный элемент непосредственно на телефоне."
         // A request to tap a control is not confirmation of the consequential action behind it.
         // Sensitive controls still require the separate on-screen manual confirmation path.
         return tap(id, canAct)
