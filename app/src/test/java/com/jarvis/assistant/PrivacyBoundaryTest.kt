@@ -142,6 +142,10 @@ class PrivacyBoundaryTest {
         assertFalse("tap_point" in names)
         assertFalse("long_press" in names)
         assertFalse("swipe" in names)
+        val pressKey = com.jarvis.assistant.agent.PhoneAgent.toolSpecs(onPhone = false, screenshots = true)
+            .single { it.name == "press_key" }
+        val allowedKeys = pressKey.parameters.getJSONObject("properties").getJSONObject("key").getJSONArray("enum")
+        assertEquals(listOf("back", "home", "recents"), (0 until allowedKeys.length()).map { allowedKeys.getString(it) })
     }
 
     @Test fun runtimeWithoutOwnedChildCannotConnect() {
