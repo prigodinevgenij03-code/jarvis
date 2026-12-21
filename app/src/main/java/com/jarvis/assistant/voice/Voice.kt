@@ -52,11 +52,11 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         speakingWithSystem = false
         speakingWithKokoro = false
         if (offlineOnly) {
-            if (kokoroReady) {
+            if (settings.speechLanguage == "ru") speakWithSystem(text, onDone)
+            else if (kokoroReady) {
                 speakingWithKokoro = true
                 Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
-            }
-            else android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
+            } else android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
         } else if (settings.aiMode == AiMode.OFFLINE) {
             // No cloud voice offline, but never silence either: Kokoro, or Android's own voice when Kokoro can't speak.
             speakLocally(text, onDone)
