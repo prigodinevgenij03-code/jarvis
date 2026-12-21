@@ -317,6 +317,18 @@ class JarvisService : Service() {
             "Automatic mode. I'll pick the local or cloud model for each request." to "Автоматический режим. Я буду выбирать локальную или облачную модель для каждой команды.",
             "Online mode. I'll prefer your cloud models." to "Онлайн-режим. Буду использовать облачные модели.",
             "Offline mode. Only the local model will answer." to "Офлайн-режим. Ответы обрабатываются локальной моделью.",
+            "Ready" to "Готов",
+            "Ready. Tap the mic to talk." to "Готов. Нажмите на микрофон, чтобы говорить.",
+            "Listening…" to "Слушаю…",
+            "Didn't catch that" to "Не расслышал команду",
+            "Cancelled" to "Отменено",
+            "Nothing to cancel" to "Нечего отменять",
+            "Offline" to "Офлайн",
+            "Unlock to view Jarvis" to "Разблокируйте телефон, чтобы увидеть Jarvis.",
+            "Microphone busy. Reconnecting…" to "Микрофон занят. Переподключаюсь…",
+            "Android is blocking the microphone. Open Jarvis once, then try again." to "Android блокирует микрофон. Один раз откройте Jarvis и попробуйте снова.",
+            "The phone must be unlocked." to "Сначала разблокируйте телефон.",
+            "Could not speak the reply. Check that the required voice is installed in Android text-to-speech settings." to "Не удалось озвучить ответ. Проверьте, установлен ли русский голос в настройках синтеза речи Android.",
             "I couldn't scroll." to "Не удалось прокрутить экран.",
             "I couldn't open the camera." to "Не удалось открыть камеру.",
             "I couldn't open the dialer." to "Не удалось открыть приложение телефона.",
@@ -345,6 +357,18 @@ class JarvisService : Service() {
         exact[text]?.let { return it }
         fun withoutPeriod(value: String) = value.removeSuffix(".")
         return when {
+            text.startsWith("Say \"") && text.endsWith("\"") ->
+                "Скажите «" + text.removePrefix("Say \"").removeSuffix("\"") + "»"
+            text.startsWith("Working on: ") -> "Выполняю: " + text.removePrefix("Working on: ")
+            text.startsWith("Thinking with ") && text.endsWith("…") -> "Думаю с помощью " + text.removePrefix("Thinking with ")
+            text.startsWith("Asking: ") -> "Спрашиваю: " + text.removePrefix("Asking: ")
+            text.startsWith("Downloading the on-device model…") -> "Скачиваю локальную модель… " + text.substringAfter("…").trim()
+            text.startsWith("On-device model problem: ") -> "Проблема с локальной моделью: " + text.removePrefix("On-device model problem: ")
+            text.startsWith("On-device model: downloading") -> "Скачивается локальная модель" + text.removePrefix("On-device model: downloading")
+            text.startsWith("On-device model: running") -> "Локальная модель запущена."
+            text.startsWith("On-device model: starting") -> "Запускаю локальную модель…"
+            text.startsWith("On-device model: installed") -> "Локальная модель установлена."
+            text.startsWith("Say \"") -> "Скажите «" + text.removePrefix("Say \"").removeSuffix("\"") + "»"
             text.startsWith("Opened ") && text.endsWith(".") -> "Открыл " + withoutPeriod(text.removePrefix("Opened ")) + "."
             text.startsWith("Opening ") && text.endsWith("…") -> "Открываю " + text.removePrefix("Opening ").removeSuffix("…") + "…"
             text.startsWith("I couldn't open ") && text.endsWith(".") -> "Не удалось открыть " + withoutPeriod(text.removePrefix("I couldn't open ")) + "."
@@ -395,7 +419,7 @@ class JarvisService : Service() {
         privacyPrefs.unregisterOnSharedPreferenceChangeListener(modeChanged)
         running = false
         phase = Phase.OFF
-        status = "Offline"
+        status = if (settings.speechLanguage == "ru") "Офлайн" else "Offline"
         statusListener?.invoke(status)
         JarvisAccessibilityService.instance?.bubble?.refresh()
         cancelled = true
@@ -1293,7 +1317,7 @@ class JarvisService : Service() {
     }
 
     private fun update(message: String) {
-        val text = if (locked) "Unlock to view Jarvis" else message
+        val text = localizeSpeech(if (locked) "Unlock to view Jarvis" else message)
         status = text
         if (state == State.WORKING && !text.startsWith("Working on:")) island { it.status(text) }
         phase = when (state) {
