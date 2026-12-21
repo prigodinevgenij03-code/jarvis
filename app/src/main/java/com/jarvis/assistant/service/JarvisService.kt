@@ -243,7 +243,7 @@ class JarvisService : Service() {
             ACTION_RUN -> intent.getStringExtra(EXTRA_TASK)?.let { runTask(it) }
             ACTION_WAKE_SETTINGS -> {
                 voice.customWakePhrase = settings.customWakePhrase
-                if (state == State.IDLE && voice.hasWakeWord && settings.wakeWordEnabled) {
+                if (state == State.IDLE && voice.canDetectWake && settings.wakeWordEnabled) {
                     update("Скажите «${settings.wakePromptPhrase}»")
                 }
             }
@@ -1083,7 +1083,7 @@ class JarvisService : Service() {
             when {
                 error != null -> update(error)
                 !settings.wakeWordEnabled -> { voice.stop(); update("Готов. Нажмите на микрофон, чтобы поговорить.") }
-                !voice.hasWakeWord -> update("Готов. Скачайте модель фразы «${settings.wakePromptPhrase}» в настройках.")
+                !voice.canDetectWake -> update("Готов. Скачайте русскую модель распознавания речи в настройках, чтобы включить фразу «${settings.wakePromptPhrase}».")
                 else -> { voice.start(); update("Скажите «${settings.wakePromptPhrase}»") }
             }
         }
@@ -1176,7 +1176,7 @@ class JarvisService : Service() {
                     if (isCancelled) got(null)
                     else if (useOfflineAsr) voice.listenForCommand(10_000) { got(it) }
                     else if (settings.aiMode == AiMode.OFFLINE || !settings.allowGoogleSpeechRecognition) got(null)
-                    else { voice.stop(); google.listen(googleLanguage()) { got(it); if (voice.hasWakeWord) voice.start() } }
+                    else { voice.stop(); google.listen(googleLanguage()) { got(it); if (voice.canDetectWake) voice.start() } }
                 }
             }
             // Give up after a minute, or straight away if the task is stopped.
