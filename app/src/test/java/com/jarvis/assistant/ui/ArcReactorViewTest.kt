@@ -29,7 +29,13 @@ class ArcReactorViewTest {
             view.layout(0, 0, 96, 96)
             view.draw(Canvas(bitmap))
 
-            assertTrue("$mode should draw a visible glass sphere", android.graphics.Color.alpha(bitmap.getPixel(48, 48)) > 0)
+            var visiblePixels = 0
+            for (y in 0 until bitmap.height) {
+                for (x in 0 until bitmap.width) {
+                    if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 0) visiblePixels++
+                }
+            }
+            assertTrue("$mode should draw a visible glass sphere", visiblePixels > 100)
             bitmap.recycle()
         }
     }
