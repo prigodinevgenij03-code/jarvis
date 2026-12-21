@@ -10,8 +10,15 @@ object SensitiveFilter {
         RegexOption.IGNORE_CASE,
     )
     private val LONG_NUMBER = Regex("""(?:\d[ -]?){12,}""")
+    private val EMAIL = Regex("""(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}""")
+    private val PHONE_OR_ID = Regex("""(?<![\p{L}\d])(?:\+?\d{1,3}[\s().-]*)?(?:\d[\s().-]*){9,14}(?!\d)""")
+    private val IBAN = Regex("""(?i)\b[A-Z]{2}\d{2}(?:[\s-]*[A-Z0-9]){11,30}\b""")
 
     fun isSensitive(text: String): Boolean = WORDS.containsMatchIn(text) || LONG_NUMBER.containsMatchIn(text)
+
+    /** Screen text is subject to stronger privacy filtering than data the user asks Jarvis to type. */
+    fun isSensitiveScreenText(text: String): Boolean =
+        isSensitiveInput(text) || EMAIL.containsMatchIn(text) || PHONE_OR_ID.containsMatchIn(text) || IBAN.containsMatchIn(text)
 
     /** Secrets and bare short numeric codes must be entered by the person, not typed by the agent into an app. */
     fun isSensitiveInput(text: String): Boolean =
