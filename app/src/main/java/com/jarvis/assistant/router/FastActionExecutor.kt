@@ -510,7 +510,7 @@ class FastActionExecutor(
 
     private fun dialInstead(contact: ContactEntry, number: PhoneNumber): Result {
         val ok = startIntent(Intent(Intent.ACTION_DIAL, uriFor(number)))
-        return Result(true, ok, if (ok) "Открыл набор номера контакта «${contact.name}». Нажмите кнопку вызова, чтобы позвонить." else "I couldn't open the dialer.")
+        return Result(true, ok, if (ok) "Открыл набор номера контакта «${contact.name}». Нажмите кнопку вызова, чтобы позвонить." else "Не удалось открыть набор номера.")
     }
 
     // CALL_PHONE is checked through ContactResolver.hasCallPermission() just below; lint cannot see through that.
@@ -532,12 +532,12 @@ class FastActionExecutor(
     // ---- Things Jarvis can answer itself ----
 
     private fun ask(kind: QueryKind): Result = when (kind) {
-        QueryKind.TIME -> Result(true, true, "It's ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())}.")
-        QueryKind.DATE -> Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())}.")
+        QueryKind.TIME -> Result(true, true, "Сейчас ${SimpleDateFormat("HH:mm", Locale.forLanguageTag("ru-RU")).format(Date())}.")
+        QueryKind.DATE -> Result(true, true, "Сегодня ${SimpleDateFormat("EEEE, d MMMM", Locale.forLanguageTag("ru-RU")).format(Date())}.")
         QueryKind.BATTERY -> {
             val bm = app.getSystemService(BatteryManager::class.java)
             val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            Result(true, true, "Battery is at $level percent${if (bm.isCharging) " and charging" else ""}.")
+            Result(true, true, "Заряд аккумулятора — $level%${if (bm.isCharging) ", телефон заряжается" else ""}.")
         }
     }
 
@@ -587,9 +587,9 @@ class FastActionExecutor(
     private fun setLanguage(lang: String): Result {
         settings.speechLanguage = lang
         return when (lang) {
-            "hi" -> Result(true, true, "Okay. I'll listen for Hindi and Hinglish with Google speech recognition, and answer in English.")
-            "ru" -> Result(true, true, "Хорошо. Буду слушать русскую речь через распознавание Google и отвечать по-русски. В офлайн-режиме голосовые команды пока доступны только на английском.")
-            else -> Result(true, true, "Okay. English with offline recognition.")
+            "hi" -> Result(true, true, "В этой версии доступен только русский язык. Распознавание команд работает локально на телефоне.")
+            "ru" -> Result(true, true, "Русский язык включён. Распознавание речи работает локально на телефоне.")
+            else -> Result(true, true, "В этой версии доступен только русский язык. Распознавание команд работает локально на телефоне.")
         }
     }
 
