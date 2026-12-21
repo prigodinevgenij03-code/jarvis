@@ -126,7 +126,7 @@ class GgufDownloader(
 
     // ---- network ----
 
-    private fun open(target: String, method: String, rangeFrom: Long?): HttpURLConnection {
+    private fun open(target: String, method: String, rangeFrom: Long?, forceRange: Boolean = false): HttpURLConnection {
         var current = target
         repeat(MAX_REDIRECTS) {
             val uri = runCatching { URI(current) }.getOrElse { throw IOException("Invalid model download URL") }
@@ -143,7 +143,7 @@ class GgufDownloader(
             c.readTimeout = readTimeoutMs
             c.requestMethod = method
             c.setRequestProperty("User-Agent", "JarvisAssistant")
-            if (rangeFrom != null && rangeFrom >= 0) c.setRequestProperty("Range", if (rangeFrom == 0L) "bytes=0-0" else "bytes=$rangeFrom-")
+            if (rangeFrom != null && (rangeFrom > 0 || forceRange)) c.setRequestProperty("Range", if (rangeFrom == 0L) "bytes=0-0" else "bytes=$rangeFrom-")
             val code = c.responseCode
             if (code in REDIRECT_CODES) {
                 val location = c.getHeaderField("Location") ?: throw IOException("Redirect without a location")
@@ -167,7 +167,7 @@ class GgufDownloader(
      * a ranged GET is supported by the actual file-serving path.
      */
     private fun fetchRemote(): Remote {
-        val c = open(url, "GET", 0L)
+        val c = open(url, "GET", 0L, forceRange = true)
         return try {
             val contentRange = Regex("""^bytes\s+\d+-\d+/(\d+)$""", RegexOption.IGNORE_CASE)
                 .matchEntire(c.getHeaderField("Content-Range").orEmpty())
