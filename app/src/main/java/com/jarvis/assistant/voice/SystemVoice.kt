@@ -18,6 +18,8 @@ class SystemVoice(context: Context) : VoiceEngine {
     private var generation = 0
     var playbackFailed = false
         private set
+    var lastError: String? = null
+        private set
     private val queued = mutableListOf<Pair<String, () -> Unit>>()
 
     /** The language to speak in. Left unset, Android uses its default voice, which on a phone set to Hindi is a Hindi voice. */
@@ -38,8 +40,8 @@ class SystemVoice(context: Context) : VoiceEngine {
             override fun onStart(utteranceId: String?) = Unit
             override fun onDone(utteranceId: String?) = finish(utteranceId)
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) = finish(utteranceId, failed = true)
-            override fun onError(utteranceId: String?, errorCode: Int) = finish(utteranceId, failed = true)
+            override fun onError(utteranceId: String?) { lastError = "Android text-to-speech playback failed."; finish(utteranceId, failed = true) }
+            override fun onError(utteranceId: String?, errorCode: Int) { lastError = "Android text-to-speech playback failed (code " + errorCode + ")."; finish(utteranceId, failed = true) }
         })
     }
 
@@ -54,14 +56,25 @@ class SystemVoice(context: Context) : VoiceEngine {
             if (generation != ticket) return@post
             playbackFailed = false
             if (!initDone) { queued += text to onDone; return@post }
-            if (!ready) { playbackFailed = true; onDone(); return@post }
+            if (!ready) { playbackFailed = true; lastError = "Android text-to-speech is not ready."; onDone(); return@post }
             locale?.takeIf { it != appliedLocale }?.let { wanted ->
+                val availability = tts.isLanguageAvailable(wanted)
+                if (availability < TextToSpeech.LANG_AVAILABLE) {
+                    playbackFailed = true
+                    lastError = "The " + wanted.displayName + " voice is not installed in Android text-to-speech settings."
+                    onDone()
+                    return@post
+                }
                 appliedLocale = wanted
-                if (tts.isLanguageAvailable(wanted) >= TextToSpeech.LANG_AVAILABLE) tts.language = wanted
+                tts.language = wanted
             }
+            lastError = null
             val id = UUID.randomUUID().toString()
             pending[id] = onDone
-            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) finish(id, failed = true)
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.ERROR) {
+                lastError = "Android text-to-speech could not start."
+                finish(id, failed = true)
+            }
         }
     }
 
