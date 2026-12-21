@@ -60,10 +60,10 @@ class MemoryStoreTest {
 
     @Test
     fun editingAndForgetting() {
-        val id = store.addFact("my locker code is on the fridge", false)
-        store.updateFact(id, "my locker code is in the drawer")
-        assertEquals(listOf("my locker code is in the drawer"), store.search("locker code").map { it.text })
-        assertEquals(1, store.forget("locker"))
+        val id = store.addFact("my gym bag is on the fridge", false)
+        store.updateFact(id, "my gym bag is in the drawer")
+        assertEquals(listOf("my gym bag is in the drawer"), store.search("gym bag").map { it.text })
+        assertEquals(1, store.forget("gym bag"))
         assertTrue(store.all().isEmpty())
         assertEquals(0, store.forget("locker"))
     }
