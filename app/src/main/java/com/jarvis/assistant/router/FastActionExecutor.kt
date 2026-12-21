@@ -108,7 +108,7 @@ class FastActionExecutor(
         is FastCommand.Press -> press(cmd.key)
         is FastCommand.Scroll -> withPhoneControl { svc ->
             val msg = svc.scroll(null, cmd.direction)
-            Result(true, !msg.contains("failed"), if (msg.contains("failed")) "Не удалось прокрутить экран." else "Прокрутка выполнена.")
+            Result(true, msg.startsWith("Scrolled"), if (msg.startsWith("Scrolled")) "Прокрутка выполнена." else msg)
         }
         is FastCommand.Volume -> volume(cmd)
         is FastCommand.Flashlight -> flashlight(cmd)
@@ -157,11 +157,11 @@ class FastActionExecutor(
         }
         FastCommand.Screenshot -> withPhoneControl { svc ->
             val msg = svc.pressKey("screenshot")
-            Result(true, msg.startsWith("Pressed"), if (msg.startsWith("Pressed")) "Делаю снимок экрана." else "Не удалось сделать снимок экрана.")
+            Result(true, msg.startsWith("Команда выполнена:"), if (msg.startsWith("Команда выполнена:")) "Делаю снимок экрана." else msg)
         }
         FastCommand.LockScreen -> withPhoneControl { svc ->
             val msg = svc.pressKey("lock")
-            Result(true, msg.startsWith("Pressed"), if (msg.startsWith("Pressed")) "Блокирую экран." else "Не удалось заблокировать экран.")
+            Result(true, msg.startsWith("Команда выполнена:"), if (msg.startsWith("Команда выполнена:")) "Блокирую экран." else msg)
         }
         is FastCommand.Ask -> ask(cmd.kind)
         is FastCommand.SetMode -> setMode(cmd.mode)
@@ -226,7 +226,7 @@ class FastActionExecutor(
 
     private fun press(key: String): Result = withPhoneControl { svc ->
         val msg = svc.pressKey(key)
-        val ok = msg.startsWith("Pressed")
+        val ok = msg.startsWith("Команда выполнена:")
         val say = when (key) {
             "back" -> "Возвращаюсь назад."
             "home" -> "Главный экран."
@@ -445,7 +445,7 @@ class FastActionExecutor(
         recordStep("Found a video in the search results.")
         if (!canAct()) return Result(true, false, "Задача остановлена.")
         val tapped = svc.tapVideoResult(pick.first, pick.second)
-        if (!tapped.startsWith("Tapped")) return Result(true, false, "Нашёл видео, но не смог открыть его.")
+        if (tapped != "Видео открыто.") return Result(true, false, tapped)
         val am = app.getSystemService(AudioManager::class.java)
         recordStep("Tapped the video.")
         val title = pick.second
