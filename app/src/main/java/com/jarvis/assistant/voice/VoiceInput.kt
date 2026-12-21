@@ -137,6 +137,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     val canTranscribe get() = recognizer != null
 
+    /** The default Russian trigger is detected by local ASR; custom English triggers use the keyword model. */
+    val canDetectWake get() = if (customWakePhrase.isBlank()) recognizer != null else spotter != null
+
     /** Whether the microphone is open. */
     val isListening get() = running
     val hasWakeWord get() = spotter != null
