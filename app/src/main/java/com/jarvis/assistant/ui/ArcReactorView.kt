@@ -3,7 +3,6 @@ package com.jarvis.assistant.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
@@ -59,7 +58,6 @@ class ArcReactorView @JvmOverloads constructor(
     private val uprightOrbit = RectF()
     private val innerLatitude = RectF()
     private val pulseBounds = RectF()
-    private val shaderMatrix = Matrix()
     private val startTime = System.currentTimeMillis()
 
     private var shaderMode: Mode? = null
@@ -68,6 +66,7 @@ class ArcReactorView @JvmOverloads constructor(
     private var sphereShader: RadialGradient? = null
     private var auraShader: RadialGradient? = null
     private var orbitShader: SweepGradient? = null
+    private var highlightShader: RadialGradient? = null
     private var cachedAccent = Color.TRANSPARENT
 
     override fun onDraw(canvas: Canvas) {
@@ -78,7 +77,11 @@ class ArcReactorView @JvmOverloads constructor(
         val edge = min(width, height) / 2f
         if (edge <= 0f) return
 
-        val (light, main, deep, accent) = palette()
+        val colors = palette()
+        val light = colors.light
+        val main = colors.main
+        val deep = colors.deep
+        val accent = colors.accent
         val core = edge * 0.48f
         ensureShaders(cx, cy, core, edge, light, main, deep, accent)
 
@@ -102,7 +105,7 @@ class ArcReactorView @JvmOverloads constructor(
             Mode.LISTENING -> (92 + 35 * sin(t * 5f)).toInt().coerceIn(45, 135)
             Mode.WORKING -> 92
         }
-        canvas.drawCircle(cx, cy, core * 1.8f, auraPaint)
+        canvas.drawCircle(cx, cy, edge * 1.8f, auraPaint)
 
         // The rear half of the tilted orbital rings sits behind the glass sphere.
         drawOrbits(canvas, cx, cy, core, spin, front = false)
@@ -131,14 +134,8 @@ class ArcReactorView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, core * 0.99f, rimPaint)
 
         // Soft specular reflection near the upper-left, plus a thin reflected latitude.
-        highlightPaint.shader = RadialGradient(
-            cx - core * 0.34f, cy - core * 0.42f, core * 0.78f,
-            intArrayOf(0x99FFFFFF.toInt(), 0x38FFFFFF, 0x00FFFFFF),
-            floatArrayOf(0f, 0.42f, 1f),
-            Shader.TileMode.CLAMP,
-        )
+        highlightPaint.shader = highlightShader
         canvas.drawCircle(cx, cy, core * 0.96f, highlightPaint)
-        highlightPaint.shader = null
 
         rimPaint.color = light
         rimPaint.alpha = if (mode == Mode.OFF) 25 else 55
@@ -238,18 +235,31 @@ class ArcReactorView @JvmOverloads constructor(
             intArrayOf(Color.TRANSPARENT, withAlpha(accent, 90), light, withAlpha(accent, 220), Color.TRANSPARENT),
             floatArrayOf(0f, 0.2f, 0.48f, 0.72f, 1f),
         )
+        highlightShader = RadialGradient(
+            cx - core * 0.34f, cy - core * 0.42f, core * 0.78f,
+            intArrayOf(0x99FFFFFF.toInt(), 0x38FFFFFF, Color.TRANSPARENT),
+            floatArrayOf(0f, 0.42f, 1f),
+            Shader.TileMode.CLAMP,
+        )
         spherePaint.shader = sphereShader
         auraPaint.shader = auraShader
     }
 
     private fun palette(): Palette = when (mode) {
-        Mode.OFF -> Palette(0xFFB7C2D0.toInt(), 0xFF536274.toInt(), 0xFF1C2735.toInt(), 0xFF70849D.toInt())
-        Mode.IDLE -> Palette(0xFFE8FFFF.toInt(), 0xFF6ACDEB.toInt(), 0xFF14516D.toInt(), 0xFF68E3FF.toInt())
-        Mode.LISTENING -> Palette(0xFFE7FFFF.toInt(), 0xFF24C9F2.toInt(), 0xFF07517E.toInt(), 0xFF25DDFB.toInt())
-        Mode.WORKING -> Palette(0xFFFFF1C7.toInt(), 0xFFFFB347.toInt(), 0xFF754018.toInt(), 0xFFFFD166.toInt())
+        Mode.OFF -> OFF_PALETTE
+        Mode.IDLE -> IDLE_PALETTE
+        Mode.LISTENING -> LISTENING_PALETTE
+        Mode.WORKING -> WORKING_PALETTE
     }
 
     private data class Palette(val light: Int, val main: Int, val deep: Int, val accent: Int)
+
+    private companion object {
+        val OFF_PALETTE = Palette(0xFFB7C2D0.toInt(), 0xFF536274.toInt(), 0xFF1C2735.toInt(), 0xFF70849D.toInt())
+        val IDLE_PALETTE = Palette(0xFFE8FFFF.toInt(), 0xFF6ACDEB.toInt(), 0xFF14516D.toInt(), 0xFF68E3FF.toInt())
+        val LISTENING_PALETTE = Palette(0xFFE7FFFF.toInt(), 0xFF24C9F2.toInt(), 0xFF07517E.toInt(), 0xFF25DDFB.toInt())
+        val WORKING_PALETTE = Palette(0xFFFFF1C7.toInt(), 0xFFFFB347.toInt(), 0xFF754018.toInt(), 0xFFFFD166.toInt())
+    }
 
     private fun withAlpha(color: Int, alpha: Int) = Color.argb(
         alpha.coerceIn(0, 255),
