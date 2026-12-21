@@ -10,8 +10,9 @@ object FastCommandRouter {
     private const val MAX_WORDS = 12
 
     private val MODE = Regex("""^(?:go |switch to |switch |use |set |turn on )?(offline|online|auto|automatic)(?: mode)?(?: on| karo| kar do| kar de| chalu karo)?$""")
-    private val LANG_VERBS = setOf("speak", "listen", "talk", "understand", "reply", "bolo", "suno", "samjho")
-    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english)(?: mode)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""")
+    private val LANG_VERBS = setOf("speak", "listen", "talk", "understand", "reply", "bolo", "suno", "samjho",
+        "говори", "слушай", "отвечай", "понимай")
+    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho|говори|слушай|отвечай|понимай)(?: to me| мне)?(?: in| me| mein| на)? )?(hindi|hinglish|english|russian|русский|русском|по-русски)(?: mode| режим| режиме)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""", OPT)
 
     private val BACK = Regex("""^(?:go |press |navigate |take me )?back(?: button| karo| kar do| jao| chalo| ja)?$|^(?:peeche|piche|wapas|vapas)(?: jao| ja| chalo| karo| kar do)?$""")
     private val HOME = Regex("""^(?:go |press |take me |navigate |show )?(?:to )?(?:the )?home(?: screen| button| page)?(?: par| pe)?(?: jao| ja| chalo| karo| kar do| dikhao)?$""")
@@ -134,7 +135,14 @@ object FastCommandRouter {
         // heard inside other speech must not change how Jarvis listens.
         val explicit = "mode" in words || words.first() in LANG_VERBS || words.drop(1).any { it in LANG_VERBS || it == "karo" }
         if (!explicit) return null
-        return FastCommand.SetLanguage(if (m.groupValues[1] == "english") "en" else "hi")
+        val selected = m.groupValues[1]
+        return FastCommand.SetLanguage(
+            when (selected) {
+                "english" -> "en"
+                "russian", "русский", "русском", "по-русски" -> "ru"
+                else -> "hi"
+            }
+        )
     }
 
     private fun press(t: String): FastCommand? = when {
