@@ -141,7 +141,7 @@ class PhoneAgent(
 
         for (step in 1..settings.maxSteps) {
             if (host.isCancelled) return Outcome.Done(AgentResult(false, "Остановил задачу."))
-            host.status("Thinking with $name (step $step)…")
+            host.status("Обрабатываю запрос с помощью $name (шаг $step)…")
             if (settings.aiMode == com.jarvis.assistant.ai.AiMode.OFFLINE && profile.runtimeClient == null) return Outcome.Done(AgentResult(false, "Включён автономный режим."))
             val modelStartedAt = android.os.SystemClock.elapsedRealtime()
             val turn = try {
@@ -172,12 +172,12 @@ class PhoneAgent(
             // screen, because element ids change with every action. Rejecting them all used to loop until the steps ran out.
             val first = turn.toolCalls.first()
             val skipped = turn.toolCalls.drop(1).map {
-                ToolOutput(it.id, "Not done: one action at a time. Look at the new screen, then ask again if still needed.", isError = true)
+                ToolOutput(it.id, "Не выполнено: за один раз можно сделать только одно действие. Проверьте обновлённый экран и при необходимости повторите команду.", isError = true)
             }
             val results = mutableListOf<ToolOutput>()
             for (call in listOf(first)) {
                 if (call.name == "finish") {
-                    return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Done.")))
+                    return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Готово.")))
                 }
                 if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
                 val output = execute(a11y, call, profile)
@@ -245,7 +245,7 @@ class PhoneAgent(
                 }
                 else -> {
                     host.recordStep("The model requested an unknown action.")
-                    return ToolOutput(call.id, "Unknown tool ${call.name}.", isError = true)
+                    return ToolOutput(call.id, "Неизвестная команда инструмента: ${call.name}.", isError = true)
                 }
             }
             // Record the action result before observing the next screen. Never keep screen contents,
@@ -268,7 +268,7 @@ class PhoneAgent(
         } catch (e: Exception) {
             host.recordStep("Could not finish the ${call.name.replace('_', ' ')} step.")
             Log.w(TAG, "tool ${call.name} failed", e)
-            ToolOutput(call.id, "Failed: ${e.message}\n\n${observe(a11y, profile)}", isError = true)
+            ToolOutput(call.id, "Не удалось выполнить действие: ${e.message}\n\n${observe(a11y, profile)}", isError = true)
         }
     }
 
@@ -288,7 +288,7 @@ class PhoneAgent(
 
     private fun observe(a11y: JarvisAccessibilityService, profile: ModelProfile): String {
         val startedAt = android.os.SystemClock.elapsedRealtime()
-        if (host.isCancelled) return "Task stopped."
+        if (host.isCancelled) return "Задача остановлена."
         val snapshot = a11y.readScreen(if (compact) COMPACT_ELEMENTS else 300)
         var screen = snapshot.text
         if (compact && screen.length > COMPACT_SCREEN_CHARS) screen = screen.take(COMPACT_SCREEN_CHARS) + "\n(screen list shortened)\n"
