@@ -120,8 +120,15 @@ class Settings(context: Context) {
 
     /** Free-form facts the agent should know, e.g. "My wife is saved as 'Amaka' in WhatsApp". */
     var personalNotes: String
-        get() = prefs.getString("notes", "")!!
-        set(v) = prefs.edit().putString("notes", v).apply()
+        get() {
+            val stored = prefs.getString("notes", "") ?: ""
+            val value = SecureKeyStore.decrypt(prefsContext, stored)
+            if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("notes", SecureKeyStore.encrypt(prefsContext, value)).commit()
+            }
+            return value
+        }
+        set(v) = prefs.edit().putString("notes", SecureKeyStore.encrypt(prefsContext, v)).apply()
 
     /** The user's own app tips, one per line as "App name: tip". See [com.jarvis.assistant.agent.AppTips]. */
     var appTips: String
