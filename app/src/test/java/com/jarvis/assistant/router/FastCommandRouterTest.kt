@@ -67,6 +67,18 @@ class FastCommandRouterTest {
         assertEquals(FastCommand.Flashlight(null), p("torch"))
     }
 
+    @Test fun russianCommandsStayRussian() {
+        assertEquals(FastCommand.Flashlight(true), p("Привет, Джарвис, включи фонарик"))
+        assertEquals(FastCommand.OpenApp("telegram"), p("Открой телеграм"))
+        assertEquals(FastCommand.Volume(VolumeChange.UP), p("Прибавь громкость"))
+        assertEquals(FastCommand.SetTimer(600), p("Поставь таймер на десять минут"))
+        assertEquals(FastCommand.WebSearch("погоду", "google"), p("Найди погоду"))
+        assertEquals(FastCommand.Press("back"), p("Назад"))
+        assertEquals(FastCommand.Press("notifications"), p("Покажи уведомления"))
+        assertEquals(FastCommand.Ask(QueryKind.TIME), p("Сколько сейчас времени"))
+        assertEquals(FastCommand.Ask(QueryKind.DATE), p("Какая сегодня дата"))
+    }
+
     @Test fun media() {
         assertEquals(FastCommand.Media(MediaAction.PLAY), p("play music"))
         assertEquals(FastCommand.Media(MediaAction.PAUSE), p("pause the music"))
@@ -142,25 +154,18 @@ class FastCommandRouterTest {
         assertNull(p("tap it"))
     }
 
-    @Test fun modeAndLanguageSwitches() {
+    @Test fun modeSwitchesButLanguageRemainsRussian() {
         assertEquals(FastCommand.SetMode(AiMode.OFFLINE), p("offline mode"))
         assertEquals(FastCommand.SetMode(AiMode.ONLINE), p("go online"))
         assertEquals(FastCommand.SetMode(AiMode.AUTO), p("automatic mode"))
         assertNull(p("online"))
-        assertEquals(FastCommand.SetLanguage("hi"), p("hindi mode"))
-        assertEquals(FastCommand.SetLanguage("hi"), p("listen in hindi"))
-        assertEquals(FastCommand.SetLanguage("en"), p("english mode"))
-        assertEquals(FastCommand.SetLanguage("en"), p("speak in english"))
-        assertEquals(FastCommand.SetLanguage("ru"), p("russian mode"))
-        assertEquals(FastCommand.SetLanguage("ru"), p("speak in russian"))
-        assertEquals(FastCommand.SetLanguage("ru"), p("говори по-русски"))
-        assertEquals(FastCommand.SetLanguage("ru"), p("говори на русском"))
-        assertEquals(FastCommand.SetLanguage("hi"), p("hindi mein bolo"))
-        // Only an explicit request switches the language.
-        assertNull(p("hindi mein"))
-        assertNull(p("english me"))
-        assertNull(p("russian"))
-        assertNull(p("hindi"))
+        // This build is Russian-only; language-change phrases must not switch recognition away from Russian.
+        assertNull(p("hindi mode"))
+        assertNull(p("english mode"))
+        assertNull(p("speak in english"))
+        assertNull(p("russian mode"))
+        assertNull(p("говори по-русски"))
+        assertNull(p("hindi mein bolo"))
     }
 
     @Test fun playingOnYouTube() {
