@@ -17,6 +17,13 @@ class SensitiveActionsTest {
             assertFalse(label, SensitiveActions.needsConfirmation(label))
         }
         assertTrue("verb in a longer label is still sensitive", SensitiveActions.needsConfirmation("Button to send this message"))
+        for (label in listOf(
+            "Отправить", "Отправить сообщение", "Позвонить", "Оплатить", "Подтвердить перевод",
+            "Перевести деньги", "Купить", "Заказать", "Удалить", "Разрешить", "Отключить защиту",
+        )) assertTrue("Russian action must require confirmation: $label", SensitiveActions.needsConfirmation(label))
+        for (label in listOf("भेजें", "भुगतान", "हटाएं")) {
+            assertTrue("Hindi action must require confirmation: $label", SensitiveActions.needsConfirmation(label))
+        }
     }
 
     @Test fun onlyAClearYesConfirms() {
