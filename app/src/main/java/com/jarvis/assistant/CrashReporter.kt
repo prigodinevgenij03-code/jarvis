@@ -22,7 +22,8 @@ object CrashReporter {
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
             runCatching {
                 val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
-                file(app).writeText(header(app) + "Thread: ${thread.name}\n\n$trace")
+                val safeReport = redact(header(app) + "Thread: ${thread.name}\n\n$trace")
+                file(app).writeText(SecureKeyStore.encrypt(app, safeReport))
             }
             previous?.uncaughtException(thread, error)
         }
@@ -30,7 +31,19 @@ object CrashReporter {
 
     /** The last unreported crash, including native crashes Android recorded (Android 11+), or null. */
     fun pending(context: Context): String? {
-        file(context).takeIf { it.exists() }?.readText()?.let { return it }
+        file(context).takeIf { it.exists() }?.let { reportFile ->
+            val stored = reportFile.readText()
+            val report = SecureKeyStore.decrypt(context, stored)
+            if (stored.isNotEmpty() && report.isEmpty() && SecureKeyStore.isEncrypted(stored)) {
+                return header(context) + "The saved crash report cannot be decrypted on this installation. Dismiss it and create a new report."
+            }
+            val safe = redact(report)
+            // Also migrate old plaintext reports and redact anything saved by an earlier release.
+            if (safe.isNotEmpty() && (!SecureKeyStore.isEncrypted(stored) || safe != report)) {
+                runCatching { reportFile.writeText(SecureKeyStore.encrypt(context, safe)) }
+            }
+            return safe
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val am = context.getSystemService(ActivityManager::class.java)
         val exit = runCatching { am.getHistoricalProcessExitReasons(context.packageName, 0, 1).firstOrNull() }.getOrNull() ?: return null
@@ -44,13 +57,38 @@ object CrashReporter {
         }
         val trace = if (exit.reason == ApplicationExitInfo.REASON_ANR)
             runCatching { exit.traceInputStream?.bufferedReader()?.readText()?.take(6000) }.getOrNull().orEmpty() else ""
-        return header(context) + "$kind at ${fmt(exit.timestamp)}\nProcess: ${exit.processName}\n" +
-            "Details: ${exit.description ?: "none"}\nStatus: ${exit.status}\n" + (if (trace.isNotEmpty()) "\n$trace" else "")
+        return redact(
+            header(context) + "$kind at ${fmt(exit.timestamp)}\nProcess: ${exit.processName}\n" +
+                "Details: ${exit.description ?: "none"}\nStatus: ${exit.status}\n" + (if (trace.isNotEmpty()) "\n$trace" else "")
+        )
     }
 
     fun dismiss(context: Context) {
         file(context).delete()
         prefs(context).edit().putLong("seen", System.currentTimeMillis()).apply()
+    }
+
+    /** Redact common credential formats before a report can be shown or shared by the user. */
+    internal fun redact(report: String): String {
+        var safe = report
+        safe = safe.replace(
+            Regex("""(?i)(authorization\\s*[:=]\\s*(?:bearer|basic)\\s+)[^\\s,;]+"""),
+            "$1[REDACTED]",
+        )
+        safe = safe.replace(
+            Regex("""(?i)((?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\\s*[:=]\\s*)["']?[^\\s"',;]+"""),
+            "$1[REDACTED]",
+        )
+        safe = safe.replace(
+            Regex("""(?i)\\b(?:sk-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,})\\b"""),
+            "[REDACTED]",
+        )
+        safe = safe.replace(Regex("""(?i)(https?://)[^/@\\s:]+:[^/@\\s]+@"""), "$1[REDACTED]@")
+        safe = safe.replace(
+            Regex("""(?i)([?&](?:key|api_key|token|access_token|password|secret)=)[^&\\s]+"""),
+            "$1[REDACTED]",
+        )
+        return safe
     }
 
     private fun header(context: Context): String {
