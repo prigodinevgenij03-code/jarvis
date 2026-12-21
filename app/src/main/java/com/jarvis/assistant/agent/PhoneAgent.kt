@@ -134,7 +134,7 @@ class PhoneAgent(
             "\n\nAnother assistant started this task and was interrupted. It already did these actions, in order:\n" +
                 actionLog.joinToString("\n") { "- $it" } + "\nCheck the current screen and continue from there; don't repeat anything already done (for example, don't send a message twice)."
         } else ""
-        var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y)}"
+        var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y, profile)}"
         var outputs = emptyList<ToolOutput>()
         var nudges = 0
 
@@ -285,7 +285,7 @@ class PhoneAgent(
         }
     }
 
-    private fun observe(a11y: JarvisAccessibilityService): String {
+    private fun observe(a11y: JarvisAccessibilityService, profile: ModelProfile): String {
         val startedAt = android.os.SystemClock.elapsedRealtime()
         if (host.isCancelled) return "Task stopped."
         val snapshot = a11y.readScreen(if (compact) COMPACT_ELEMENTS else 300)
@@ -293,7 +293,10 @@ class PhoneAgent(
         if (compact && screen.length > COMPACT_SCREEN_CHARS) screen = screen.take(COMPACT_SCREEN_CHARS) + "\n(screen list shortened)\n"
         Log.i(TAG, "screen_read=${android.os.SystemClock.elapsedRealtime() - startedAt}ms chars=${screen.length}")
         // Tips go before the screen marker, so they stay in the conversation when older screens are trimmed.
-        val tip = appTips?.forForeground(snapshot.foregroundPackage)?.let { "$it\n\n" }.orEmpty()
+        // App tips can contain personal details. Share them with a remote model only when the user explicitly
+        // enabled the same memory-sharing permission used for personal notes and history.
+        val maySharePrivateContext = profile.runtimeClient != null || settings.shareMemoryWithCloud
+        val tip = if (maySharePrivateContext) appTips?.forForeground(snapshot.foregroundPackage)?.let { "$it\n\n" }.orEmpty() else ""
         return "$tip${OpenAiCompatibleSession.SCREEN_MARKER} ===\n$screen"
     }
 
