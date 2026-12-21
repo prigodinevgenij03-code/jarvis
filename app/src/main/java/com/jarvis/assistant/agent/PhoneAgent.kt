@@ -232,8 +232,7 @@ class PhoneAgent(
                         settleMs = 0
                         val (jpeg, scale) = a11y.screenshot()
                         image = jpeg
-                        "Screenshot attached. It is scaled by $scale: to tap something you see in it, divide its " +
-                            "pixel coordinates by $scale and call tap_point with the result."
+                        "Screenshot attached for visual reference only. Coordinate taps are disabled; use a labeled screen element or ask the user to tap it."
                     }
                 }
                 "ask_user" -> {
@@ -339,7 +338,7 @@ You are Jarvis, a voice assistant that operates the user's Android phone on thei
 
 How you see the phone: after every action you receive a fresh list of the on-screen elements, window by window (the app, and the keyboard, dialogs or notification shade when they are open). Each line looks like
   [12] Button "Send" desc="Send message" id=send {click} @(980,2100)
-The number in brackets is the element_id to pass to tap, long_press, type_text and scroll. Ids change after every action, so always use ids from the most recent screen. @(x,y) is the element's centre in screen pixels, for tap_point and swipe. If the element list is empty or doesn't show what you need (games, maps, images, custom-drawn apps), call look_at_screen for a screenshot when it is available.
+The number in brackets is the element_id to pass to tap, type_text and scroll. Ids change after every action, so always use ids from the most recent screen. Coordinate taps, long presses and raw swipes are disabled. If the element list does not expose a usable control, ask the person to perform that action manually. A screenshot may be used for visual reference when explicitly enabled.
 
 Working method:
 - Take one action at a time and check the new screen before deciding the next one.
@@ -347,7 +346,7 @@ Working method:
 - To search, tap the app's search box or icon, type with type_text and press_enter true, then pick from the results on the new screen.
 - To find a contact or chat, prefer the app's search box over scrolling long lists.
 - If something unexpected shows up (a pop-up, permission dialog, update prompt, sign-in nag), deal with it sensibly or go back.
-- If an element is not clickable, tap its parent row, or use tap_point at its @(x,y).
+- If an element is not clickable, inspect its parent row. Do not use coordinate taps, long presses or raw swipes; ask the person to act manually when no safe labeled control exists.
 - If you get stuck, try another route (search, scroll, back, reopen the app) before giving up.
 
 Ask before acting when it matters:
@@ -379,13 +378,6 @@ When done, call finish with a one or two sentence summary written to be spoken a
                 "scroll", "Scroll a list or the whole screen. 'down' reveals content further down.",
                 obj("direction" to str("Direction to scroll.", listOf("up", "down", "left", "right")), "element_id" to int("Optional id of the list to scroll."), required = listOf("direction"))
             ))
-            if (!onPhone) {
-                add(ToolSpec("long_press", "Long-press an on-screen element.", obj("element_id" to int("Element id from the latest screen."), required = listOf("element_id"))))
-                add(ToolSpec("tap_point", "Tap at exact screen pixel coordinates. Prefer tap with an element_id when possible.",
-                    obj("x" to int("X in screen pixels."), "y" to int("Y in screen pixels."), required = listOf("x", "y"))))
-                add(ToolSpec("swipe", "Swipe between two points in screen pixels.",
-                    obj("x1" to int("Start x"), "y1" to int("Start y"), "x2" to int("End x"), "y2" to int("End y"), "duration_ms" to int("Default 400"), required = listOf("x1", "y1", "x2", "y2"))))
-            }
             add(ToolSpec("press_key", "Press a system button.",
                 obj("key" to str("Which button.", if (onPhone) listOf("back", "home", "recents") else listOf("back", "home", "recents", "notifications", "quick_settings")), required = listOf("key"))))
             add(ToolSpec("open_app", "Launch an installed app by its name, e.g. 'WhatsApp', 'Settings', 'Chrome'.",
