@@ -4,7 +4,11 @@ package com.jarvis.assistant.voice
  * Turns streamed text into pieces that are good to speak: whole sentences, never half of one, and not so short that the
  * voice stutters. Markdown marks are removed because they would be read aloud. Pure logic.
  */
-class SentenceChunker(private val minLength: Int = 24, private val maxLength: Int = 240) {
+class SentenceChunker(
+    private val minLength: Int = 24,
+    private val maxLength: Int = 240,
+    private val suppressEnglishPreamble: Boolean = false,
+) {
     private val buf = StringBuilder()
 
     /** Adds streamed text; returns the complete pieces that are ready to speak now. */
@@ -13,7 +17,7 @@ class SentenceChunker(private val minLength: Int = 24, private val maxLength: In
         val out = ArrayList<String>()
         while (true) {
             val cut = nextCut() ?: break
-            val piece = clean(buf.substring(0, cut))
+            val piece = cleanForSpeech(buf.substring(0, cut))
             buf.delete(0, cut)
             if (piece.isNotEmpty()) out += piece
         }
@@ -22,7 +26,7 @@ class SentenceChunker(private val minLength: Int = 24, private val maxLength: In
 
     /** The unfinished rest at the end of the stream. */
     fun flush(): String? {
-        val piece = clean(buf.toString())
+        val piece = cleanForSpeech(buf.toString())
         buf.setLength(0)
         return piece.ifEmpty { null }
     }
@@ -45,8 +49,27 @@ class SentenceChunker(private val minLength: Int = 24, private val maxLength: In
         return null
     }
 
+    private var firstSpeechPiece = true
+
+    private fun cleanForSpeech(s: String): String {
+        var text = clean(s)
+        if (suppressEnglishPreamble && firstSpeechPiece) {
+            text = ENGLISH_PREAMBLE.replaceFirst(text, "").trimStart()
+        }
+        if (text.isNotEmpty()) firstSpeechPiece = false
+        return text
+    }
+
     private fun clean(s: String): String =
         s.replace(Regex("""[*_`#>]+"""), "").replace(Regex("\\s+"), " ").trim()
+
+    private companion object {
+        // Remove only common conversational lead-ins, and only before the first spoken Russian content.
+        val ENGLISH_PREAMBLE = Regex(
+            """^(?:(?:well|okay|ok|sure(?: thing)?|certainly|of course|alright|all right|let me (?:check|see|think|look|verify|find out)(?: that)?(?: for you)?|i(?:'|’)ll (?:check|look|see|verify|find out)|checking(?: now)?|one moment)[.!?,:…]*\\s*)+""",
+            RegexOption.IGNORE_CASE,
+        )
+    }
 }
 
 /**
@@ -57,9 +80,10 @@ class SentenceChunker(private val minLength: Int = 24, private val maxLength: In
 class ReplyStreamer(
     private val runOnMain: (() -> Unit) -> Unit,
     private val prepare: (String) -> Unit = {},
+    suppressEnglishPreamble: Boolean = false,
     private val speak: (String, () -> Unit) -> Unit,
 ) {
-    private val chunker = SentenceChunker()
+    private val chunker = SentenceChunker(suppressEnglishPreamble = suppressEnglishPreamble)
     private val queue = ArrayDeque<String>()
     private var speaking = false
     private var finished = false
