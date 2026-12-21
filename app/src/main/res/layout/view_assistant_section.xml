@@ -75,6 +75,13 @@
                 android:textColor="@color/text"
                 tools:ignore="HardcodedText" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/confirm_sensitive_hint"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/shareMemorySwitch"
                 android:layout_width="match_parent"
