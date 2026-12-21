@@ -8,7 +8,13 @@ object WakePhrase {
     const val DEFAULT = "Hey Jarvis"
     private val valid = Regex("[A-Za-z]+(?: [A-Za-z]+)*")
 
-    fun normalize(text: String) = text.trim().replace(Regex("\\s+"), " ")
+    fun normalize(text: String): String {
+        val cleaned = text.trim().replace(Regex("\\s+"), " ")
+        return when (cleaned.lowercase(Locale.ROOT).replace(",", "")) {
+            "джарвис", "эй джарвис" -> "Jarvis"
+            else -> cleaned
+        }
+    }
     fun isValid(text: String) = text.length in 1..40 && valid.matches(text)
 
     /** Highest-scoring segmentation, as used by the model's SentencePiece unigram tokenizer. */
