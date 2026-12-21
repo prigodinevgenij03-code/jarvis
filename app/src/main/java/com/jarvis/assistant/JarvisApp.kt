@@ -1,6 +1,9 @@
 package com.jarvis.assistant
 
 import android.app.Application
+import android.app.LocaleManager
+import android.os.Build
+import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 
@@ -11,6 +14,13 @@ import androidx.core.os.LocaleListCompat
 class JarvisApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        val russianLocales = LocaleList.forLanguageTags("ru")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val localeManager = getSystemService(LocaleManager::class.java)
+            if (localeManager.applicationLocales != russianLocales) {
+                localeManager.applicationLocales = russianLocales
+            }
+        }
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ru"))
         CrashReporter.install(this)
     }
