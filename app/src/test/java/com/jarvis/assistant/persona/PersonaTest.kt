@@ -24,6 +24,8 @@ class PersonaTest {
         assertEquals(Persona.Daypart.AFTERNOON, Persona.daypart(12))
         assertEquals(Persona.Daypart.EVENING, Persona.daypart(17))
         assertEquals("Good morning, sir.", Persona.greetingPrefix(9))
+        assertEquals("Доброе утро. Чем займёмся сегодня?", Persona.greeting(9, "ru"))
+        assertEquals("Добрый день.", Persona.greetingPrefix(13, "ru"))
         assertEquals(3, Persona.ALL_GREETINGS.toSet().size)
     }
 
@@ -64,6 +66,13 @@ class PersonaTest {
         assertEquals("Hello sir, good morning. What's the task for today?", g.takeGreeting()) // 10:30 Nov 5
         zone = ZoneId.of("Europe/London") // same instant, still Nov 5 there
         assertNull(g.takeGreeting())
+    }
+
+    @Test fun russianAcknowledgementsAreSpokenInRussian() {
+        val p = Persona.AckPicker(java.util.Random(7))
+        repeat(30) {
+            assertTrue(p.next("ru") in Persona.ACKNOWLEDGEMENTS_RU)
+        }
     }
 
     @Test fun acknowledgementsVaryAndNeverRepeatBackToBack() {
