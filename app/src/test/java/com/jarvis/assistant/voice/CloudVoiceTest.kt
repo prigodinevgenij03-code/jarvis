@@ -132,7 +132,7 @@ class CloudVoiceTest {
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"Incorrect API key provided"}}"""))
         val (done, failed) = speak(CloudVoiceConfig("openai", "wrong", "gpt-4o-mini-tts", "onyx", com.jarvis.assistant.CLOUD_VOICES.first { it.id == "openai" }.defaultBaseUrl))
         assertFalse(done)
-        assertTrue(failed!!, "check the API key" in failed && "Incorrect API key" in failed)
+        assertEquals("OpenAI: check the API key.", failed)
     }
 
     @Test
