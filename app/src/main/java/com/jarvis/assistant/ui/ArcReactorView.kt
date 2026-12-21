@@ -127,11 +127,16 @@ class ArcReactorView @JvmOverloads constructor(
         // Glass body and its moving metallic rim.
         canvas.save()
         canvas.scale(breathe, breathe, cx, cy)
-        if (mode == Mode.OFF) {
-            // Keep a dim base under the shader as a fallback on renderers that drop radial gradients.
-            canvas.drawCircle(cx, cy, core * 1.02f, offBodyPaint)
-        }
         canvas.drawCircle(cx, cy, core * 1.02f, spherePaint)
+        if (mode == Mode.OFF) {
+            // A restrained tint on top of the shader keeps the inactive glass visible on software renderers
+            // that fail to rasterize radial gradients, while retaining the shader's depth when supported.
+            offBodyPaint.shader = null
+            offBodyPaint.color = 0xFF242338.toInt()
+            offBodyPaint.alpha = 88
+            offBodyPaint.style = Paint.Style.FILL
+            canvas.drawCircle(cx, cy, core * 0.96f, offBodyPaint)
+        }
 
         // A crisp outer edge gives the orb a glass-lens silhouette.
         rimPaint.color = light

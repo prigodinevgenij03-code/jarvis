@@ -35,7 +35,10 @@ class ArcReactorViewTest {
                     if (android.graphics.Color.alpha(bitmap.getPixel(x, y)) > 0) visiblePixels++
                 }
             }
-            assertTrue("$mode should draw a visible glass sphere", visiblePixels > 100)
+            assertTrue("$mode should draw a visible glass sphere (visiblePixels=$visiblePixels)", visiblePixels > 100)
+            if (mode == ArcReactorView.Mode.OFF) {
+                assertTrue("OFF orb center should retain visible alpha", android.graphics.Color.alpha(bitmap.getPixel(48, 48)) > 0)
+            }
             bitmap.recycle()
         }
     }

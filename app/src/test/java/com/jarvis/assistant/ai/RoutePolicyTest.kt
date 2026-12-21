@@ -48,6 +48,9 @@ class RoutePolicyTest {
     @Test fun autoSendsHardCurrentOrHindiChatToCloud() {
         assertFalse(RoutePolicy.preferLocalForChat("explain how photosynthesis works"))
         assertFalse(RoutePolicy.preferLocalForChat("what is the weather today"))
+        assertFalse(RoutePolicy.preferLocalForChat("Какая погода сегодня?"))
+        assertFalse(RoutePolicy.preferLocalForChat("Какая актуальная погода сейчас?"))
+        assertFalse(RoutePolicy.preferLocalForChat("Подробно объясни, как работает шифрование"))
         assertFalse(RoutePolicy.preferLocalForChat("मुझे एक कहानी सुनाओ"))
         assertFalse(RoutePolicy.preferLocalForChat("mujhe batao ye kya hai"))
         assertFalse(RoutePolicy.preferLocalForChat("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen"))

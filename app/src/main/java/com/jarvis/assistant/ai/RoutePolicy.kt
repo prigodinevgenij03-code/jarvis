@@ -58,15 +58,16 @@ class StartThrottle(
 /** Decides which model profiles to try, and in which order. Pure logic, so it is unit-tested. */
 object RoutePolicy {
     private val CURRENT_INFO = Regex(
-        """\b(news|weather|score|scores|price|prices|stock|stocks|today|tonight|tomorrow|yesterday|latest|current|currently|""" +
-            """right now|trending|result|results|rate|news|weather|today|tomorrow|""" +
-            """новости|погода|курс|цена|цены|сегодня|завтра|вчера|сейчас|последние|актуальн\w*|результат\w*)\b""",
+        """(?iu)(?<![\p{L}\p{N}_])(?:news|weather|score|scores|price|prices|stock|stocks|today|tonight|tomorrow|yesterday|latest|current|currently|""" +
+            """right now|trending|result|results|rate|новости|погода|курс|цена|цены|сегодня|завтра|вчера|сейчас|последние|актуальн[\p{L}]*|результат[\p{L}]*)""" +
+            """(?![\p{L}\p{N}_])""",
     )
     private val COMPLEX = Regex(
-        """\b(explain|why|how does|how do|write|code|translate|summari[sz]e|compare|essay|story|poem|""" +
+        """(?iu)(?<![\p{L}\p{N}_])(?:explain|why|how does|how do|write|code|translate|summari[sz]e|compare|essay|story|poem|""" +
             """difference between|step by step|analy[sz]e|plan|recommend|samjhao|likho|""" +
             """объясни|почему|зачем|как работает|как устроен|напиши|составь|переведи|сравни|""" +
-            """проанализируй|подробно|пошагово|расскажи историю|разработай|спланируй)\b""",
+            """проанализируй|подробно|пошагово|расскажи историю|разработай|спланируй)""" +
+            """(?![\p{L}\p{N}_])""",
     )
     private val HINGLISH = setOf(
         "hai", "hain", "kya", "kaise", "kaisa", "kyun", "kyu", "kaun", "kab", "kahan", "mujhe", "mera", "meri", "mere",
