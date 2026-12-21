@@ -131,7 +131,10 @@ class JarvisAccessibilityService : AccessibilityService() {
         // A screenshot contains pixels, not just accessible labels. Fail closed if any visible window
         // contains a password, verification code, card/account number or other value flagged as private.
         val privateContentVisible = windows.any { window ->
-            runCatching { window.root?.let({ root -> ScreenReader.containsSensitiveContent(root, failClosedOnLimit = true) }) == true }.getOrDefault(false)
+            runCatching {
+                val root = window.root ?: return@runCatching true
+                ScreenReader.containsSensitiveContent(root, failClosedOnLimit = true)
+            }.getOrDefault(true)
         }
         check(!privateContentVisible) { "Screenshots are blocked while private information is visible." }
         val latch = CountDownLatch(1)
