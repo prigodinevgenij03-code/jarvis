@@ -38,8 +38,9 @@ class SensitiveActionsTest {
     }
 
     @Test fun onlyAClearYesConfirms() {
-        for (a in listOf("yes", "Yeah go ahead", "ok send it", "haan", "theek hai", "हाँ", "हां कर दो")) assertTrue(a, SensitiveActions.isYes(a))
-        for (a in listOf(null, "", "no", "no don't send it", "yes no wait", "maybe", "nahi", "नहीं", "hmm let me think")) assertFalse(a.toString(), SensitiveActions.isYes(a))
+        for (a in listOf("yes", "Yeah go ahead", "ok send it", "haan", "theek hai", "हाँ", "हां कर दो",
+            "да", "ага", "угу", "конечно", "хорошо", "подтверждаю", "да отправляй", "согласен", "согласна", "можно", "отправляй", "звони")) assertTrue(a, SensitiveActions.isYes(a))
+        for (a in listOf(null, "", "no", "no don't send it", "yes no wait", "maybe", "nahi", "नहीं", "нет", "не надо", "я не уверен", "hmm let me think")) assertFalse(a.toString(), SensitiveActions.isYes(a))
     }
 
     @Test fun searchBoxesAreRecognised() {
