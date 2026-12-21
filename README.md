@@ -115,7 +115,7 @@ Routine steps run locally on an unlocked phone. If a step fails, Jarvis tells yo
 
 ### Requirements
 - Android 8.0 (API 26) or newer.
-- An Android phone or emulator using `arm64-v8a`, `armeabi-v7a` (32-bit ARM), or `x86_64`. Choose the APK for your device, or use the universal APK if you are unsure.
+- An Android phone using `arm64-v8a` (64-bit ARM). This personal build ships only that ABI to reduce build time and APK size; 32-bit ARM and x86_64 devices are not supported by this build.
 - About 300 MB of free space: the app plus 175 MB of voice models, downloaded in the app.
 - An API key for a cloud model, **or** a computer running LM Studio or Ollama.
 
@@ -285,7 +285,7 @@ Ideas we'd love help with:
 
 - [ ] More languages for the wake word, speech recognition and voice
 - [x] Custom wake phrases. The default is «Привет, Джарвис». In **Settings → Listening → Wake phrase**, you can add a supported English phrase as an optional extra or clear it to restore the Russian default.
-- [x] 32-bit ARM and x86_64 builds
+- [ ] 32-bit ARM and x86_64 variants (the personal build currently targets arm64-v8a only)
 - [x] Task history with replay of each step. Open **Home → Task history**, choose a task, and use **Previous** and **Next** to review what happened. The latest 100 saved tasks stay on your phone. You can delete individual entries, clear the history, or turn off recording in Settings.
 - [x] Per-app tips that help the model. Common apps such as WhatsApp, YouTube and Gmail have built-in tips. Add your own in **Settings → About you → Tips for apps**, one per line, e.g. `WhatsApp: the search icon is at the top right`.
 - [x] Translations of the app interface. The app includes English, Hindi and Russian resources; Russian is the default language for the assistant and voice interaction. See [CONTRIBUTING.md](CONTRIBUTING.md#translating-the-app) to add another language.
