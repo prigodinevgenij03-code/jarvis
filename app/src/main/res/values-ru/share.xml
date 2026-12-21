@@ -1,0 +1,22 @@
+<resources>
+    <string name="share_to_jarvis">Поделиться с Джарвисом</string>
+    <string name="share_passage">Переданный текст</string>
+    <string name="share_read">Прочитать вслух</string>
+    <string name="share_summarize">Кратко пересказать</string>
+    <string name="share_reply">Подготовить ответ</string>
+    <string name="share_summary">Краткое содержание</string>
+    <string name="share_draft">Черновик ответа</string>
+    <string name="share_copy">Копировать</string>
+    <string name="share_copied">Скопировано.</string>
+    <string name="share_empty">Выделите текст в другом приложении и поделитесь им с Джарвисом.</string>
+    <string name="share_too_long">Выберите не более 64 000 символов и повторите отправку.</string>
+    <string name="share_unlock">Разблокируйте телефон, чтобы продолжить.</string>
+    <string name="share_need_voice">Чтобы читать вслух в офлайн-режиме, скачайте голос Kokoro в настройках Джарвиса.</string>
+    <string name="share_voice_failed">Не удалось прочитать этот текст. Проверьте настройки голоса в Джарвисе.</string>
+    <string name="share_reading">Читаю вслух…</string>
+    <string name="share_summarizing">Составляю краткое содержание…</string>
+    <string name="share_drafting">Готовлю черновик ответа…</string>
+    <string name="share_need_model">Локальная модель не смогла ответить. Проверьте, включена ли она и скачана ли в настройках Джарвиса, или выберите более короткий текст.</string>
+    <string name="share_model_failed">Ни одна модель не вернула ответ. Проверьте настройки моделей или выберите более короткий текст.</string>
+    <string name="share_stopped">Остановлено.</string>
+</resources>
