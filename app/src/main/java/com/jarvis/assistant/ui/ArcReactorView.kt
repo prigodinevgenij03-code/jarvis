@@ -39,6 +39,8 @@ class ArcReactorView @JvmOverloads constructor(
     var animate = true
 
     private val spherePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    // Robolectric and a few low-end renderers can drop the OFF-state radial shader; keep the idle orb visible.
+    private val offBodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF242338.toInt() }
     private val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -125,7 +127,11 @@ class ArcReactorView @JvmOverloads constructor(
         // Glass body and its moving metallic rim.
         canvas.save()
         canvas.scale(breathe, breathe, cx, cy)
-        canvas.drawCircle(cx, cy, core * 1.02f, spherePaint)
+        if (mode == Mode.OFF) {
+            canvas.drawCircle(cx, cy, core * 1.02f, offBodyPaint)
+        } else {
+            canvas.drawCircle(cx, cy, core * 1.02f, spherePaint)
+        }
 
         // A crisp outer edge gives the orb a glass-lens silhouette.
         rimPaint.color = light
