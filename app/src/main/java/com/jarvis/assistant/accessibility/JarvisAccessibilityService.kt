@@ -178,7 +178,8 @@ class JarvisAccessibilityService : AccessibilityService() {
             target = target.parent
         }
         val displayLabel = labels.filter { it.isNotBlank() }.distinct().joinToString(" / ").ifBlank { "unknown control" }
-        if (SensitiveActions.needsConfirmation(labels)) {
+        val checkable = node.isCheckable || target?.isCheckable == true
+        if (SensitiveActions.needsManualReview(labels, checkable)) {
             return waitForUserTap(target ?: node, displayLabel, canAct)
         }
         if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Tapped [$id]."
