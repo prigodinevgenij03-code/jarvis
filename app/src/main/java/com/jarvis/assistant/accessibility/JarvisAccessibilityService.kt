@@ -160,7 +160,7 @@ class JarvisAccessibilityService : AccessibilityService() {
      * Taps element [id]. A control that sends, calls, pays or deletes is only tapped when [confirmed] (the person said
      * yes in this task, or turned off "Ask before calls and messages"); otherwise the person is asked to tap it themselves.
      */
-    fun tap(id: Int, canAct: () -> Boolean, confirmed: Boolean = false): String {
+    fun tap(id: Int, canAct: () -> Boolean): String {
         val node = element(id)
         if (!canAct()) return "Task stopped."
         if (node.isEditable) {
@@ -178,7 +178,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             target = target.parent
         }
         val displayLabel = labels.filter { it.isNotBlank() }.distinct().joinToString(" / ").ifBlank { "unknown control" }
-        if (SensitiveActions.needsConfirmation(labels) && !confirmed) {
+        if (SensitiveActions.needsConfirmation(labels)) {
             return waitForUserTap(target ?: node, displayLabel, canAct)
         }
         if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Tapped [$id]."
@@ -359,7 +359,7 @@ class JarvisAccessibilityService : AccessibilityService() {
         val id = matches.keys.singleOrNull() ?: return "Choose the control on your phone."
         // A request to tap a control is not confirmation of the consequential action behind it.
         // Sensitive controls still require the separate on-screen manual confirmation path.
-        return tap(id, canAct, confirmed = false)
+        return tap(id, canAct)
     }
 
     companion object {
