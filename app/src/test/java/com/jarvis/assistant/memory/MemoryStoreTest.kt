@@ -2,6 +2,7 @@ package com.jarvis.assistant.memory
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import androidx.core.database.sqlite.transaction
 import com.jarvis.assistant.TestCredentialKey
 import com.jarvis.assistant.SecureKeyStore
 import org.junit.Assert.assertEquals
@@ -182,7 +183,8 @@ class MemoryStoreTest {
             db.execSQL("INSERT INTO task_step VALUES (1, 1, 'opened Maps')")
             db.execSQL("INSERT INTO fact_fts(docid, text) VALUES (1, 'my private note')")
 
-            store.onUpgrade(db, 3, 4)
+            // SQLiteOpenHelper calls onUpgrade while holding a transaction; mirror that here.
+            db.transaction { store.onUpgrade(db, 3, 4) }
 
             fun assertEncrypted(table: String, column: String, expected: String) {
                 db.rawQuery("SELECT $column FROM $table WHERE id = 1", null).use { cursor ->
