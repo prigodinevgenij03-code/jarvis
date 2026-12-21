@@ -51,7 +51,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
                 main.post {
                     if (!AudioOut.isCurrent(ticket)) return@post
                     picked.onSuccess { speak(config.copy(model = it), text, speed, onDone, onFail) }.onFailure {
-                        val error = "${name(config)}: couldn't pick a speech model. ${it.message.orEmpty()}".trim()
+                        val error = "Не удалось подобрать модель озвучивания для ${name(config)}. Проверьте API-ключ и настройки провайдера."
                         lastError = error
                         onFail(error)
                     }
@@ -64,7 +64,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
         } catch (e: Exception) {
             main.post {
                 if (AudioOut.isCurrent(ticket)) {
-                    val error = "Couldn't request speech from ${name(config)}: ${e.message}"
+                    val error = "Не удалось подготовить запрос на озвучивание через ${name(config)}. Проверьте адрес сервера и параметры голоса."
                     lastError = error
                     onFail(error)
                 }
@@ -77,7 +77,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
         val timeout = Runnable {
             if (AudioOut.isCurrent(ticket) && waitingForAudio.compareAndSet(true, false)) {
                 c.cancel()
-                val error = "${name(config)} didn't send audio in time."
+                val error = "Сервис ${name(config)} не начал передавать аудио вовремя."
                 lastError = error
                 onFail(error)
             }
@@ -92,14 +92,14 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
                     } else if (config.id == "gemini") {
                         // Gemini sends the whole clip at once, as base64 inside JSON.
                         val (pcm, clipRate) = geminiAudio(response.body?.string().orEmpty())
-                        if (pcm.isEmpty()) "${name(config)} returned no audio."
+                        if (pcm.isEmpty()) "Сервис ${name(config)} не вернул аудиоданные."
                         else {
                             if (!waitingForAudio.compareAndSet(true, false) || !AudioOut.isCurrent(ticket)) return@execute
                             play(pcm.inputStream(), clipRate ?: rate, ticket, c)
                             null
                         }
                     } else if (response.body?.source()?.request(2) != true) {
-                        "${name(config)} returned no audio."
+                        "Сервис ${name(config)} не вернул аудиоданные."
                     } else {
                         // One complete 16-bit PCM sample is buffered. The rest can arrive at playback speed.
                         if (!waitingForAudio.compareAndSet(true, false) || !AudioOut.isCurrent(ticket)) return@execute
@@ -110,7 +110,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
             } catch (e: Exception) {
                 if (!AudioOut.isCurrent(ticket) || c.isCanceled()) return@execute
                 Log.w(TAG, "cloud voice failed", e)
-                "Couldn't reach ${name(config)}: ${e.message ?: e.javaClass.simpleName}"
+                "Не удалось связаться с сервисом озвучивания ${name(config)}. Проверьте интернет и адрес сервера."
             } finally {
                 waitingForAudio.set(false)
                 main.removeCallbacks(timeout)
@@ -148,7 +148,7 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
         val preset = com.jarvis.assistant.CLOUD_VOICES.first { it.id == c.id }
         require(com.jarvis.assistant.ai.Endpoints.httpsOnly(c.baseUrl) &&
             (preset.editableUrl || com.jarvis.assistant.ai.Endpoints.sameOrigin(c.baseUrl, preset.defaultBaseUrl))) {
-            "Use a trusted HTTPS voice endpoint."
+            "Укажите доверенный HTTPS-адрес сервиса озвучивания."
         }
         val json = "application/json".toMediaType()
         return when (c.id) {
@@ -212,11 +212,11 @@ class CloudVoice(client: OkHttpClient = OkHttpClient()) {
         if (c.id == "gemini" && code == 404) GeminiModels.forgetSpeech(c.apiKey)
         // Do not surface raw provider error bodies: some gateways echo request fields or credentials.
         val hint = when (code) {
-            401, 403 -> "check the API key"
-            402 -> "the account is out of credit"
-            404 -> "check the voice ID and model"
-            429 -> "too many requests; try again shortly"
-            else -> "error $code"
+            401, 403 -> "проверьте API-ключ и права доступа"
+            402 -> "на счёте провайдера закончились средства"
+            404 -> "проверьте идентификатор голоса и название модели"
+            429 -> "слишком много запросов; повторите попытку позже"
+            else -> "ошибка сервера (код $code)"
         }
         return "${name(c)}: $hint.".trim()
     }
