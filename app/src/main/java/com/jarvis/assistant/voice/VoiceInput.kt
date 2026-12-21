@@ -347,6 +347,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         var record: AudioRecord? = null
         var wakeStream: OnlineStream? = null
         var streamPhrase = ""
+        var russianWakeStream: OnlineStream? = null
+        var russianWakeSamples = 0L
         var echoCanceller: AcousticEchoCanceler? = null
         try {
             val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -420,10 +422,42 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 }
                 if (capturing) continue
                 recent.addLast(samples)
-                while (recent.size > 15) recent.removeFirst()
+                while (recent.size > 30) recent.removeFirst()
                 if (checkBargeIn(samples)) continue
-                val kws = spotter
-                if (kws != null && wakeEnabled && !(speakingWords != null && speakingSaysName)) {
+
+                // The default Russian wake phrase is recognized by the Russian ASR model itself.
+                // Do not rely on the English GigaSpeech keyword network for Cyrillic speech.
+                val russianAsr = recognizer
+                val russianWakeActive = wakeEnabled && customWakePhrase.isBlank() &&
+                    russianAsr != null && speakingWords == null
+                if (russianWakeActive) {
+                    val stream = russianWakeStream ?: russianAsr!!.createStream("").also { russianWakeStream = it }
+                    stream.acceptWaveform(speechSamples(samples), SPEECH_SAMPLE_RATE)
+                    russianWakeSamples += samples.size
+                    while (russianAsr!!.isReady(stream)) russianAsr.decode(stream)
+                    val heard = russianAsr.getResult(stream).text
+                    if (isRussianWakeTranscript(heard)) {
+                        russianAsr.reset(stream)
+                        russianWakeSamples = 0L
+                        synchronized(lock) {
+                            afterWake.clear()
+                            capturedPhrase = WakePhrase.DEFAULT
+                            afterWake.addAll(recent)
+                            capturing = recognizer != null
+                        }
+                        recent.clear()
+                        speechSinceWake = false
+                        main.post { onWake() }
+                        continue
+                    }
+                    // Release accumulated text after a pause or ten seconds, so the stream never grows forever.
+                    if (russianAsr.isEndpoint(stream) || russianWakeSamples >= 10L * SAMPLE_RATE) {
+                        russianAsr.reset(stream)
+                        russianWakeSamples = 0L
+                    }
+                } else {
+                    val kws = spotter
+                    if (kws != null && wakeEnabled && !(speakingWords != null && speakingSaysName)) {
                     val phrase = customWakePhrase
                     if (phrase != streamPhrase) {
                         wakeStream?.release()
@@ -451,6 +485,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                             break
                         }
                     }
+                    }
                 }
             }
         } catch (e: Throwable) {
@@ -463,6 +498,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             record?.release()
             echoCanceller?.release()
             wakeStream?.release()
+            russianWakeStream?.release()
             echoStream?.release(); echoStream = null; echoFor = null
             stopStream?.release(); stopStream = null
         }
@@ -573,6 +609,15 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             "the", "a", "an", "of", "in", "on", "into", "aur", "phir", "fir", "uske", "baad", "ke")
 
         /** True when [text] stops in the middle of a sentence, so more is coming. */
+        fun isRussianWakeTranscript(text: String): Boolean {
+            val tokens = words(text).map(::letters)
+            if (tokens.size < 2) return false
+            val greetings = setOf("привет", "эй", "здравствуй", "здравствуйте")
+            return tokens.windowed(2).any { pair ->
+                pair[0] in greetings && editDistance(pair[1], "джарвис") <= 2
+            }
+        }
+
         fun endsMidSentence(text: String): Boolean = words(text).lastOrNull() in CONTINUES
 
         /**
