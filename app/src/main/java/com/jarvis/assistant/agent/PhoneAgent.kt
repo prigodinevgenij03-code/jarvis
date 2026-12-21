@@ -180,7 +180,7 @@ class PhoneAgent(
                     return Outcome.Done(AgentResult(call.arguments.optBoolean("success", true), call.arguments.optString("summary", "Done.")))
                 }
                 if (host.isCancelled) return Outcome.Done(AgentResult(false, "Okay, I stopped."))
-                val output = execute(a11y, call)
+                val output = execute(a11y, call, profile)
                 if (output.text == SensitiveActions.MANUAL) return Outcome.Done(AgentResult(false, SensitiveActions.MANUAL))
                 results += output
                 actionLog += call.name
@@ -190,7 +190,7 @@ class PhoneAgent(
         return Outcome.Done(AgentResult(false, "I ran out of steps before finishing. The task may be partly done."))
     }
 
-    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall): ToolOutput {
+    private fun execute(a11y: JarvisAccessibilityService, call: ToolCall, profile: ModelProfile): ToolOutput {
         val a = call.arguments
         host.status(describe(call))
         return try {
