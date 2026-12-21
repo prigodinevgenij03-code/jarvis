@@ -96,6 +96,9 @@
     <string name="which_ai">Which AI answers</string>
     <string name="voice_command_language">Voice command language</string>
     <string name="confirm_sensitive">Ask before calls and messages</string>
+    <string name="confirm_sensitive_hint">This spoken prompt is an extra check. Sensitive buttons still require your physical tap on the phone; a spoken “yes” is never reused to approve a later action.</string>
+    <string name="share_memory_cloud_hint">Off by default. When enabled, saved notes may be included in requests sent to cloud AI providers.</string>
+    <string name="allow_screenshots_hint">Off by default. When enabled, screenshots may be sent to the selected AI provider. Captures are blocked when password, verification-code or payment details are detected or the screen cannot be inspected safely.</string>
     <string name="share_memory_cloud">Let cloud AI see my memories</string>
     <string name="autostart_local_model">Start the on-phone model automatically</string>
     <string name="remember_tasks">Remember what tasks I have done</string>
