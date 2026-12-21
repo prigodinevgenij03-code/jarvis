@@ -1,8 +1,6 @@
 package com.jarvis.assistant.accessibility
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.graphics.Path
 import android.graphics.Rect
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -164,23 +162,30 @@ class JarvisAccessibilityService : AccessibilityService() {
      */
     fun tap(id: Int, canAct: () -> Boolean, confirmed: Boolean = false): String {
         val node = element(id)
-        val label = node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
         if (!canAct()) return "Task stopped."
         if (node.isEditable) {
             return if (node.performAction(AccessibilityNodeInfo.ACTION_FOCUS) || node.performAction(AccessibilityNodeInfo.ACTION_CLICK))
                 "Tapped text field." else "Could not focus field."
         }
-        if (SensitiveActions.needsConfirmation(label) && !confirmed) return waitForUserTap(node, label, canAct)
-        // Lists often make the row clickable, not the text inside it.
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isClickable) target = target.parent
-        if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Tapped [$id]."
-        val b = Rect().also { node.getBoundsInScreen(it) }
-        return if (tapAt(b.exactCenterX(), b.exactCenterY())) "Tapped [$id]." else "Tap on [$id] failed."
-    }
 
-    /** A plain tap at a screen point, for controls that ignore the accessibility click. */
-    private fun tapAt(x: Float, y: Float): Boolean = gesture(Path().apply { moveTo(x, y); lineTo(x + 1, y + 1) }, 60)
+        // Resolve the actual clickable ancestor before deciding whether the tap is safe. A benign child
+        // label must not hide a sensitive parent action such as "Transfer" or "Send".
+        var target: AccessibilityNodeInfo? = node
+        val labels = mutableListOf<String>()
+        while (target != null) {
+            labels += (target.text ?: target.contentDescription)?.toString().orEmpty()
+            if (target.isClickable) break
+            target = target.parent
+        }
+        val displayLabel = labels.filter { it.isNotBlank() }.distinct().joinToString(" / ").ifBlank { "unknown control" }
+        if (SensitiveActions.needsConfirmation(labels) && !confirmed) {
+            return waitForUserTap(target ?: node, displayLabel, canAct)
+        }
+        if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "Tapped [$id]."
+
+        // Do not fall back to coordinate gestures: their effect cannot be reliably reviewed.
+        return SensitiveActions.MANUAL
+    }
 
     /** The label of the smallest listed element under the point (x, y), for checking what a tap there would press. */
     fun labelAt(x: Float, y: Float): String {
@@ -204,19 +209,6 @@ class JarvisAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun gesture(path: Path, durationMs: Long): Boolean {
-        requireUnlocked()
-        val latch = CountDownLatch(1)
-        var ok = false
-        val desc = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs)).build()
-        val dispatched = dispatchGesture(desc, object : GestureResultCallback() {
-            override fun onCompleted(gestureDescription: GestureDescription?) { ok = true; latch.countDown() }
-            override fun onCancelled(gestureDescription: GestureDescription?) { latch.countDown() }
-        }, null)
-        if (!dispatched) return false
-        latch.await(durationMs + 3000, TimeUnit.MILLISECONDS)
-        return ok
-    }
 
     /** The person performs the final click. A matching event resumes observation exactly once. */
     private fun waitForUserTap(node: AccessibilityNodeInfo, label: String, canAct: () -> Boolean): String {
