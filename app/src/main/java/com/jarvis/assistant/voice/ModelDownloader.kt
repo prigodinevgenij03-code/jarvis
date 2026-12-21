@@ -11,6 +11,7 @@ import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 
 /** Downloads and unpacks the on-device voice models. */
@@ -27,13 +28,13 @@ object ModelDownloader {
 
     /** The "Hey Jarvis" keyword model: a 17 MB download, of which only ~5 MB of int8 files are kept. */
     fun downloadWakeWord(context: Context, progress: (Int) -> Unit) {
-        download(context, WakeModel.URL, WakeModel.dir(context), progress, ::openTarBz2)
+        download(context, WakeModel.URL, WakeModel.dir(context), progress, ::openTarBz2, WAKE_SHA256)
         prune(WakeModel.dir(context), WakeModel.KEEP_FILES)
     }
 
     /** Offline speech recognition for commands (57 MB download). */
     fun downloadSpeech(context: Context, progress: (Int) -> Unit) {
-        download(context, SpeechModel.URL, SpeechModel.dir(context), progress, ::openTarBz2)
+        download(context, SpeechModel.URL, SpeechModel.dir(context), progress, ::openTarBz2, SPEECH_SHA256)
         prune(SpeechModel.dir(context), SpeechModel.KEEP_FILES)
     }
 
@@ -43,7 +44,7 @@ object ModelDownloader {
 
     /** The ~100 MB Kokoro voice. */
     fun downloadKokoro(context: Context, progress: (Int) -> Unit) =
-        download(context, Kokoro.MODEL_URL, Kokoro.modelDir(context), progress, ::openTarBz2)
+        download(context, Kokoro.MODEL_URL, Kokoro.modelDir(context), progress, ::openTarBz2, KOKORO_SHA256)
 
     /**
      * Only HTTPS GitHub release assets are accepted. Redirects are checked one-by-one rather than delegated to
@@ -91,6 +92,7 @@ object ModelDownloader {
         target: File,
         progress: (Int) -> Unit,
         open: (InputStream) -> ArchiveInputStream<*>,
+        expectedSha256: String,
     ) {
         val tmp = File(context.cacheDir, target.name + ".download")
         try {
@@ -114,6 +116,10 @@ object ModelDownloader {
                         }
                     }
                 }
+            }
+            val actualSha256 = sha256(tmp)
+            if (!actualSha256.equals(expectedSha256, ignoreCase = true)) {
+                throw IOException("Model archive checksum mismatch. The download was discarded.")
             }
             unpack(tmp, target, open)
         } finally {
@@ -161,6 +167,23 @@ object ModelDownloader {
             staging.deleteRecursively()
         }
     }
+
+    internal fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private const val WAKE_SHA256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a"
+    private const val SPEECH_SHA256 = "c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834"
+    private const val KOKORO_SHA256 = "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd"
 
     internal fun openTarBz2(input: InputStream): ArchiveInputStream<*> =
         TarArchiveInputStream(BZip2CompressorInputStream(input.buffered()))
