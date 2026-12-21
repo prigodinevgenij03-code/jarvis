@@ -60,7 +60,7 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         } else if (settings.aiMode == AiMode.OFFLINE) {
             // No cloud voice offline, but never silence either: Kokoro, or Android's own voice when Kokoro can't speak.
             speakLocally(text, onDone)
-        } else if (config != null && Endpoints.secure(config.baseUrl)) {
+        } else if (config != null && Endpoints.httpsOnly(config.baseUrl)) {
             usedCloud = true
             measurable = true
             cloud.speak(config, text, settings.voiceSpeed, onDone) { speakLocally(text, onDone) }
