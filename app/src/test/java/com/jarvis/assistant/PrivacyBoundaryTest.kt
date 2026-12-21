@@ -124,6 +124,15 @@ class PrivacyBoundaryTest {
         assertFalse(SensitiveActions.isYes("okay but change the number first"))
     }
 
+    @Test fun phoneAgentDoesNotExposeRawGestureToolsToCloudModels() {
+        val names = com.jarvis.assistant.agent.PhoneAgent.toolSpecs(onPhone = false, screenshots = true).map { it.name }
+        assertTrue("tap" in names)
+        assertTrue("scroll" in names)
+        assertFalse("tap_point" in names)
+        assertFalse("long_press" in names)
+        assertFalse("swipe" in names)
+    }
+
     @Test fun runtimeWithoutOwnedChildCannotConnect() {
         assertEquals(com.jarvis.assistant.ai.ServerHealth.State.DOWN, EmbeddedRuntime.get(app).health())
         val factory = RuntimeSocketFactory { null }
