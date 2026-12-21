@@ -32,6 +32,10 @@ object SensitiveActions {
     fun needsConfirmation(labels: List<String>): Boolean =
         labels.any { it.isBlank() || SENSITIVE.containsMatchIn(it) }
 
+    /** Switches and checkboxes are consequential even when their labels look harmless. */
+    fun needsManualReview(labels: List<String>, checkable: Boolean): Boolean =
+        checkable || needsConfirmation(labels)
+
     /** True if tapping a control with this label sends, places or deletes something. */
     fun needsConfirmation(label: String): Boolean = needsConfirmation(listOf(label))
 
