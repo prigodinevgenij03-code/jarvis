@@ -2,13 +2,14 @@ package com.jarvis.assistant.memory
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import com.jarvis.assistant.SecureKeyStore
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
  * SQLite database helper for persistent JARVIS memory, user preferences,
  * app aliases, and learned command corrections.
  */
-class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
+class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {\n\n    private val appContext = context.applicationContext
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -56,12 +57,35 @@ class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABAS
         db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('wp', 'WhatsApp', 'app', ${System.currentTimeMillis()});")
     }
 
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.execSQL("PRAGMA secure_delete = ON")
+    }
+
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Safe incremental migrations if needed in future
+        if (oldVersion < 2 && newVersion >= 2) {
+            encryptColumn(db, "memories", "key_text")
+            encryptColumn(db, "memories", "value_text")
+            encryptColumn(db, "aliases", "trigger_phrase")
+            encryptColumn(db, "aliases", "target_name")
+            encryptColumn(db, "command_corrections", "original_phrase")
+            encryptColumn(db, "command_corrections", "corrected_action")
+        }
+    }
+
+    private fun encryptColumn(db: SQLiteDatabase, table: String, column: String) {
+        val rows = db.rawQuery("SELECT id, $column FROM $table", null).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getLong(0) to cursor.getString(1)) }
+        }
+        rows.forEach { (id, value) ->
+            if (!value.startsWith("enc:v1:")) {
+                db.execSQL("UPDATE $table SET $column = ? WHERE id = ?", arrayOf(SecureKeyStore.encrypt(appContext, value), id))
+            }
+        }
     }
 
     companion object {
-        const val DATABASE_NAME = "jarvis_memory.db"
-        const val DATABASE_VERSION = 1
+        const val DATABASE_NAME = "jarvis_legacy_memory.db"
+        const val DATABASE_VERSION = 2
     }
 }
