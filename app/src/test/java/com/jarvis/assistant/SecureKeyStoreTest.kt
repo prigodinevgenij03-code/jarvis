@@ -43,6 +43,15 @@ class SecureKeyStoreTest {
     }
 
     @Test
+    fun encryptsCredentialsThatResembleTheStoragePrefix() {
+        val secret = "enc:v1:this-is-a-user-supplied-secret"
+        val encrypted = SecureKeyStore.encrypt(context, secret)
+        assertTrue(encrypted.startsWith("enc:v1:"))
+        assertNotEquals(secret, encrypted)
+        assertEquals(secret, SecureKeyStore.decrypt(context, encrypted))
+    }
+
+    @Test
     fun usesANewNonceForEachEncryption() {
         val first = SecureKeyStore.encrypt(context, "same-secret")
         val second = SecureKeyStore.encrypt(context, "same-secret")
