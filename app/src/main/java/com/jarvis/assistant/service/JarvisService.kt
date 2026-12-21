@@ -449,6 +449,7 @@ class JarvisService : Service() {
             resumeListening()
             val message = when {
                 locked -> getString(R.string.unlock_to_type_command)
+                !settings.allowGoogleSpeechRecognition -> getString(R.string.external_speech_disabled)
                 settings.speechLanguage == "ru" -> getString(R.string.ru_speech_offline_unavailable)
                 else -> getString(R.string.offline_english_asr_missing)
             }
@@ -457,7 +458,7 @@ class JarvisService : Service() {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
             val listenOnline = {
-                if (!locked && settings.aiMode != AiMode.OFFLINE) google.listen(googleLanguage(), heard) else heard(null)
+                if (!locked && settings.aiMode != AiMode.OFFLINE && settings.allowGoogleSpeechRecognition) google.listen(googleLanguage(), heard) else heard(null)
             }
             if (followUp) listenOnline() else say(wakePrompt(), then = listenOnline)
         }
@@ -1055,7 +1056,7 @@ class JarvisService : Service() {
             return
         }
         // Follow-ups without the wake word, with offline recognition or (online, unlocked) Google's.
-        val canListen = useOfflineAsr || (!locked && settings.aiMode != AiMode.OFFLINE && android.speech.SpeechRecognizer.isRecognitionAvailable(this))
+        val canListen = useOfflineAsr || (!locked && settings.aiMode != AiMode.OFFLINE && settings.allowGoogleSpeechRecognition && android.speech.SpeechRecognizer.isRecognitionAvailable(this))
         if (settings.followUp && canListen) listen(promptIfQuiet = false, followUp = true)
         else resumeListening()
     }
@@ -1174,7 +1175,7 @@ class JarvisService : Service() {
                     }
                     if (isCancelled) got(null)
                     else if (useOfflineAsr) voice.listenForCommand(10_000) { got(it) }
-                    else if (settings.aiMode == AiMode.OFFLINE) got(null)
+                    else if (settings.aiMode == AiMode.OFFLINE || !settings.allowGoogleSpeechRecognition) got(null)
                     else { voice.stop(); google.listen(googleLanguage()) { got(it); if (voice.hasWakeWord) voice.start() } }
                 }
             }
