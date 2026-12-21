@@ -129,6 +129,33 @@ class SecureKeyStoreTest {
     }
 
     @Test
+    fun corruptedCiphertextDoesNotCrashSettingsOrBecomeAUsableKey() {
+        val settings = Settings(context)
+        val profile = ModelProfile(
+            name = "Corrupt",
+            providerId = "openai",
+            baseUrl = "https://api.openai.com/v1",
+            apiKey = "temporary-secret",
+            model = "gpt-5",
+        )
+        settings.saveProfile(profile)
+        val stored = JSONArray(preferences.getString("profiles", "[]"))
+        stored.getJSONObject(0).put("key", "enc:v1:not-valid-ciphertext")
+        preferences.edit().putString("profiles", stored.toString())
+            .putString("tts_openai_key", "enc:v1:not-valid-ciphertext")
+            .putString("runtime_key", "enc:v1:not-valid-ciphertext")
+            .putString("notes", "enc:v1:not-valid-ciphertext")
+            .commit()
+
+        assertEquals("", settings.profiles().single().apiKey)
+        assertEquals("", settings.cloudVoice("openai").apiKey)
+        assertEquals("", settings.runtimeApiKey)
+        assertEquals("", settings.personalNotes)
+        assertEquals("enc:v1:not-valid-ciphertext", preferences.getString("runtime_key", null))
+        assertEquals("enc:v1:not-valid-ciphertext", preferences.getString("notes", null))
+    }
+
+    @Test
     fun encryptsPersonalNotesAndMigratesLegacyPlaintext() {
         val settings = Settings(context)
         settings.personalNotes = "My family contact is saved under a private nickname"
