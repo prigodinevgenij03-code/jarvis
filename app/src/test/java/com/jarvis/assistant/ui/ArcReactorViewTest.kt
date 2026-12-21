@@ -1,10 +1,10 @@
 package com.jarvis.assistant.ui
 
 import android.graphics.Bitmap
+import android.app.Activity
 import android.graphics.Canvas
 import android.view.View
-import androidx.test.core.app.ApplicationProvider
-import android.content.Context
+import org.robolectric.Robolectric
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -17,13 +17,14 @@ class ArcReactorViewTest {
 
     @Test
     fun staticOrbDrawsInEveryMode() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+        val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         for (mode in ArcReactorView.Mode.values()) {
             val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-            val view = ArcReactorView(context).apply {
+            val view = ArcReactorView(activity).apply {
                 animate = false
                 this.mode = mode
             }
+            activity.setContentView(view)
             val exact = View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY)
             view.measure(exact, exact)
             view.layout(0, 0, 96, 96)
