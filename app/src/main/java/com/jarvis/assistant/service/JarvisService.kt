@@ -288,7 +288,7 @@ class JarvisService : Service() {
     private fun onMicProblem(problem: String) {
         if (destroyed || state != State.IDLE) return
         when (problem) {
-            "ok" -> update("Say \"${settings.wakePromptPhrase}\"")
+            "ok" -> update("Скажите «${settings.wakePromptPhrase}»")
             "blocked" -> update("Android блокирует микрофон. Откройте Джарвиса и попробуйте ещё раз.")
             else -> update("Микрофон занят. Переподключаюсь…")
         }
@@ -414,7 +414,7 @@ class JarvisService : Service() {
             state = State.IDLE
             voice.cancelCommand()
             island { it.hide() }
-            update(said ?: "Okay")
+            update(said ?: "Хорошо.")
             resumeListening()
         } else {
             // Talking over Jarvis: stop the speech and listen. A running task is only replaced if a command follows.
@@ -465,7 +465,7 @@ class JarvisService : Service() {
     }
 
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
-    private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
+    private fun wakePrompt(): String = greeting.takeGreeting() ?: "Слушаю вас."
 
     /** Russian commands use the on-device T-one model; external recognition is opt-in only. */
     private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "ru"
@@ -704,7 +704,7 @@ class JarvisService : Service() {
         state = State.IDLE
         island { it.hide() }
         update(said ?: "Nothing to cancel")
-        say(said ?: "There's nothing running.", interruptible = true) { resumeListening() }
+        say(said ?: "Сейчас нет выполняемых задач.", interruptible = true) { resumeListening() }
     }
 
     /** "Put that in the background (and open WhatsApp)". Only a spoken-answer task can; a screen task needs the screen. */
@@ -712,7 +712,7 @@ class JarvisService : Service() {
         val fg = board.foreground()
         val moved = fg != null && board.moveToBackground(fg.id)
         if (moved) {
-            history.step(fg.id, "Moved to the background.")
+            history.step(fg.id, "Задача перенесена в фоновый режим.")
             cancelAck()
         }
         interruptedWork = false
@@ -723,8 +723,8 @@ class JarvisService : Service() {
             else -> {
                 val msg = when {
                     fg == null -> "Nothing is running."
-                    moved -> "Okay, I'll keep working on it in the background."
-                    else -> "That task is using the screen, so it can't run in the background. Say cancel to stop it."
+                    moved -> "Хорошо, продолжу выполнение в фоновом режиме."
+                    else -> "Эта задача использует экран, поэтому не может работать в фоне. Скажите «отмени», чтобы остановить её."
                 }
                 if (moved || fg == null) { state = State.IDLE; island { it.hide() } }
                 else { state = State.WORKING; island { it.working(fg?.text ?: "") } }
@@ -1084,7 +1084,7 @@ class JarvisService : Service() {
                 error != null -> update(error)
                 !settings.wakeWordEnabled -> { voice.stop(); update("Готов. Нажмите на микрофон, чтобы поговорить.") }
                 !voice.hasWakeWord -> update("Готов. Скачайте модель фразы «${settings.wakePromptPhrase}» в настройках.")
-                else -> { voice.start(); update("Say \"${settings.wakePromptPhrase}\"") }
+                else -> { voice.start(); update("Скажите «${settings.wakePromptPhrase}»") }
             }
         }
     }
