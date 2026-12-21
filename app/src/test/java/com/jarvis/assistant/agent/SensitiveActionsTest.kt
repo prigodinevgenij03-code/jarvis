@@ -12,9 +12,11 @@ class SensitiveActionsTest {
     }
 
     @Test fun ordinaryControlsDoNot() {
-        for (label in listOf("", "Search", "Back", "Messages", "Calls", "Sender name", "Type a message", "Share your location settings".lowercase().replace("share", "view"))) {
+        assertTrue("blank labels fail closed", SensitiveActions.needsConfirmation(""))
+        for (label in listOf("Search", "Back", "Messages", "Calls", "Sender name", "Type a message", "View your location settings")) {
             assertFalse(label, SensitiveActions.needsConfirmation(label))
         }
+        assertTrue("verb in a longer label is still sensitive", SensitiveActions.needsConfirmation("Button to send this message"))
     }
 
     @Test fun onlyAClearYesConfirms() {
