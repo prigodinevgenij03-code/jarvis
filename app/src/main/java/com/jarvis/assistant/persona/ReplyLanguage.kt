@@ -12,7 +12,7 @@ object ReplyLanguage {
     fun instruction(speechLanguage: String): String = when (speechLanguage) {
         "ru" -> "Пользователь говорит по-русски. Отвечай естественно и кратко на русском языке, кириллицей. " +
             "Сохраняй исходный язык названий приложений, контактов и элементов интерфейса."
-        "hi" -> "The user may speak Hindi or Hinglish. Understand it and answer in Hindi or Hinglish, using Devanagari when natural."
+        "hi" -> "The user may speak Hindi or Hinglish. Understand it, but answer in English, in Latin letters, because this voice configuration replies in English."
         else -> "Always answer in English, even when the request, the screen or earlier messages contain another language."
     }
 
