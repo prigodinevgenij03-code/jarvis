@@ -87,7 +87,7 @@ object AssistantSection {
         val runtime = EmbeddedRuntime.get(context)
         runtimeButton.setOnClickListener {
             if (runtime.status.phase == EmbeddedRuntime.Phase.DOWNLOADING) runtime.cancelDownload()
-            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile || true) // the user pressed the button
+            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile) // respect the explicit mobile-data preference
             view.postDelayed({ showRuntime(runtime, runtimeStatus, runtimeButton) }, 600)
         }
         // While this page is open, keep the download/runtime line up to date.
