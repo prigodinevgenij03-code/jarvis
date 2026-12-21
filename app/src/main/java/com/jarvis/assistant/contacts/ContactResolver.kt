@@ -53,13 +53,15 @@ class ContactResolver(context: Context) {
         return byId.map { (id, v) -> ContactEntry(id, v.first, v.second) }
     }
 
-    /** True while a phone call is in progress. Needs the phone-state permission; false if it cannot be read. */
-    @SuppressLint("MissingPermission")
-    fun inCall(): Boolean = try {
-        // Optional state check only; without READ_PHONE_STATE this fails closed and never affects call control.
-        app.getSystemService(TelecomManager::class.java)?.isInCall == true
-    } catch (_: SecurityException) {
-        false
+    /** Optional confirmation of call state. The app deliberately does not request READ_PHONE_STATE. */
+    @SuppressLint("MissingPermission") // The runtime permission is intentionally optional and is checked before this API is used.
+    fun inCall(): Boolean {
+        if (!hasPhoneStatePermission()) return false
+        return try {
+            app.getSystemService(TelecomManager::class.java)?.isInCall == true
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private fun digits(s: String) = s.filter { it.isDigit() }.takeLast(10)
