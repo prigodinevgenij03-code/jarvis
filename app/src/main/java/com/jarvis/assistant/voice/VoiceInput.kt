@@ -138,7 +138,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     val canTranscribe get() = recognizer != null
 
     /** The default Russian trigger is detected by local ASR; custom English triggers use the keyword model. */
-    val canDetectWake get() = if (customWakePhrase.isBlank()) recognizer != null else spotter != null
+    val canDetectWake get() = if (customWakePhrase.isBlank() || WakePhrase.isRussianPhrase(customWakePhrase)) recognizer != null else spotter != null
 
     /** Whether the microphone is open. */
     val isListening get() = running
@@ -431,7 +431,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 // The default Russian wake phrase is recognized by the Russian ASR model itself.
                 // Do not rely on the English GigaSpeech keyword network for Cyrillic speech.
                 val russianAsr = recognizer
-                val russianWakeActive = wakeEnabled && customWakePhrase.isBlank() &&
+                val russianWakeActive = wakeEnabled &&
+                    (customWakePhrase.isBlank() || WakePhrase.isRussianPhrase(customWakePhrase)) &&
                     russianAsr != null && speakingWords == null
                 if (russianWakeActive) {
                     val stream = russianWakeStream ?: russianAsr!!.createStream("").also { russianWakeStream = it }
