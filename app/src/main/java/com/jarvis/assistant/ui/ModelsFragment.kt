@@ -57,6 +57,7 @@ class ModelsFragment : Fragment() {
                 settings.primaryId = profile.id
                 render()
             }
+            row.star.applyGlassPressFeedback()
             row.card.setOnClickListener {
                 startActivity(Intent(ctx, ModelEditActivity::class.java).putExtra(ModelEditActivity.EXTRA_ID, profile.id))
             }
