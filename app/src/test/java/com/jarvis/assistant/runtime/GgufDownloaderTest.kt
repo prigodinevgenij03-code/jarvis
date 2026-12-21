@@ -83,6 +83,8 @@ class GgufDownloaderTest {
             val progress = ArrayList<Long>()
             val r = d.download({ done, _ -> progress += done })
             assertTrue(r.toString(), r is GgufDownloader.Result.Ok && !(r as GgufDownloader.Result.Ok).alreadyPresent)
+            assertTrue("model metadata probe must use GET, not HEAD: ${srv.requests}", srv.requests.none { it.startsWith("HEAD") })
+            assertTrue("expected a ranged GET metadata probe: ${srv.requests}", srv.requests.first().startsWith("GET") && "bytes=0-" in srv.requests.first())
             assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
             assertTrue(progress.isNotEmpty() && progress.last() == body.size.toLong())
             val gets = srv.requests.count { it.startsWith("GET") }
