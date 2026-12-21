@@ -45,14 +45,14 @@ class MemoryStoreTest {
     }
 
     @Test
-    fun styleNotesAlwaysGoToThePrompt_otherNotesOnlyToLocalModels() {
+    fun noSavedNotesReachCloudUnlessSharingIsEnabled() {
         store.addFact("I prefer short answers", true)
         store.addFact("my wifi name is HomeNet", false)
         val local = store.promptContext("what is my wifi name", toLocal = true, shareWithCloud = false)
         assertTrue(local.contains("short answers"))
         assertTrue(local.contains("HomeNet"))
         val cloud = store.promptContext("what is my wifi name", toLocal = false, shareWithCloud = false)
-        assertTrue(cloud.contains("short answers"))
+        assertFalse(cloud.contains("short answers"))
         assertFalse(cloud.contains("HomeNet"))
         val sharedCloud = store.promptContext("what is my wifi name", toLocal = false, shareWithCloud = true)
         assertTrue(sharedCloud.contains("HomeNet"))
