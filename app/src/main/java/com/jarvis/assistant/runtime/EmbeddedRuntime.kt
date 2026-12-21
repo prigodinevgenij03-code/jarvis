@@ -107,7 +107,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         if (!downloadRunning.compareAndSet(false, true)) return
         Thread({
             try {
-                downloadNow()
+                downloadNow(allowMobileData)
             } finally {
                 downloadRunning.set(false)
             }
@@ -118,22 +118,40 @@ class EmbeddedRuntime private constructor(context: Context) {
         downloader?.cancel()
     }
 
-    private fun downloadNow() {
+    private fun downloadNow(allowMobileData: Boolean) {
         var lastReason = "unknown"
         for (url in RuntimeConfig.MODEL_URLS) {
             val d = GgufDownloader(url, modelFile(), expectedSha256 = RuntimeConfig.MODEL_SHA256)
             downloader = d
             var lastPct = -1
+            var pausedForMeteredNetwork = false
             val result = d.download(
                 onProgress = { done, total ->
-                    val pct = if (total > 0) (done * 100 / total).toInt() else -1
-                    if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Downloading the on-device model", pct)) }
+                    if (!allowMobileData && Connectivity.isMetered(app)) {
+                        pausedForMeteredNetwork = true
+                        d.cancel()
+                    } else {
+                        val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                        if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Downloading the on-device model", pct)) }
+                    }
                 },
-                onPhase = { p -> set(Status(Phase.DOWNLOADING, p, lastPct)) },
+                onPhase = { p ->
+                    if (p == "Downloading" && !allowMobileData && Connectivity.isMetered(app)) {
+                        pausedForMeteredNetwork = true
+                        d.cancel()
+                    }
+                    set(Status(Phase.DOWNLOADING, p, lastPct))
+                },
             )
             when (result) {
                 is GgufDownloader.Result.Ok -> { set(Status(Phase.STOPPED)); return }
-                GgufDownloader.Result.Cancelled -> { set(Status(Phase.NO_MODEL, "Download paused. It will resume where it stopped.")); return }
+                GgufDownloader.Result.Cancelled -> {
+                    val message = if (pausedForMeteredNetwork)
+                        "Download paused because the network became metered. Reconnect to Wi-Fi or enable mobile downloads in Settings."
+                    else "Download paused. It will resume where it stopped."
+                    set(Status(Phase.NO_MODEL, message))
+                    return
+                }
                 is GgufDownloader.Result.Failed -> {
                     lastReason = result.reason
                     Log.w(TAG, "download from one source failed: ${result.reason}")
