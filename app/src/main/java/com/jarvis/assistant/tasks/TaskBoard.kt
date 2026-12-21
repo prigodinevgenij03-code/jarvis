@@ -3,7 +3,7 @@ package com.jarvis.assistant.tasks
 /**
  * What a task needs from the phone, which decides what may run at the same time:
  *  - INSTANT: finishes in moments and does not use the screen (volume, flashlight, time, memory). Runs alongside anything.
- *  - CHAT: a spoken answer from a language model. Runs в фоновом режиме if asked; a new answer replaces it.
+ *  - CHAT: a spoken answer from a language model. Runs in the background if asked; a new answer replaces it.
  *  - PHONE: controls the screen (open an app, tap, scroll, phone control). Only one at a time; a newer one replaces it.
  */
 enum class TaskType { INSTANT, CHAT, PHONE }
@@ -107,7 +107,7 @@ class TaskBoard(private val now: () -> Long, private val keep: Int = 50) {
         if (r.isEmpty()) return "Сейчас нет выполняемых задач."
         return r.joinToString(" ") { t ->
             val where = if (t.background) "в фоновом режиме" else "now"
-            "Выполняю задачу «\"${t.text.take(60)}\» $where."
+            "Выполняю задачу «${t.text.take(60)}» $where."
         }
     }
 
