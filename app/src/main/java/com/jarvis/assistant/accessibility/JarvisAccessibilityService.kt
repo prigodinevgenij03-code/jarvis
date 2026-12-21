@@ -191,20 +191,18 @@ class JarvisAccessibilityService : AccessibilityService() {
     }
 
     /** Taps the screen point (x, y), for things the element list doesn't show (seen in a screenshot). */
-    fun tapPoint(x: Float, y: Float): String = if (tapAt(x, y)) "Tapped point." else "Tap failed."
+    fun tapPoint(x: Float, y: Float): String = SensitiveActions.MANUAL
 
     fun longPress(id: Int): String {
-        val node = element(id)
-        var target: AccessibilityNodeInfo? = node
-        while (target != null && !target.isLongClickable) target = target.parent
-        if (target != null && target.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)) return "Long-pressed [$id]."
-        val b = Rect().also { node.getBoundsInScreen(it) }
-        return if (gesture(Path().apply { moveTo(b.exactCenterX(), b.exactCenterY()); lineTo(b.exactCenterX() + 1, b.exactCenterY() + 1) }, 800))
-            "Long-pressed [$id]." else "Long press failed."
+        element(id) // Verify the requested element is still present, but do not perform an unreviewed long press.
+        return SensitiveActions.MANUAL
     }
 
-    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean =
-        gesture(Path().apply { moveTo(x1, y1); lineTo(x2, y2) }, durationMs)
+    fun swipe(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean {
+        requireUnlocked()
+        // Raw swipes can archive, delete, or trigger other irreversible actions in third-party apps.
+        return false
+    }
 
     private fun gesture(path: Path, durationMs: Long): Boolean {
         requireUnlocked()
