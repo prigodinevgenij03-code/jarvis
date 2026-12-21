@@ -133,6 +133,22 @@ class AppFlowTest {
     }
 
     @Test
+    fun stalePlaintextLegacyKeysAreRemovedWhenProfilesAlreadyExist() {
+        val prefs = ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+        settings.saveProfile(ModelProfile(
+            name = "Claude", providerId = "anthropic",
+            baseUrl = "https://api.anthropic.com", apiKey = "sk-current", model = "claude",
+        ))
+        prefs.edit().putString("p.anthropic.key", "sk-legacy").commit()
+
+        assertEquals("sk-current", settings.profiles().single().apiKey)
+        assertFalse("legacy plaintext key is removed", prefs.contains("p.anthropic.key"))
+        val storedProfiles = prefs.getString("profiles", "[]")!!
+        assertFalse("profile key is not stored in plaintext", storedProfiles.contains("sk-current"))
+        assertTrue("profile key is encrypted", storedProfiles.contains("enc:v1:"))
+    }
+
+    @Test
     fun notificationIntentOpensRequestedTab() {
         settings.onboarded = true
         val intent = Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, R.id.nav_models)
