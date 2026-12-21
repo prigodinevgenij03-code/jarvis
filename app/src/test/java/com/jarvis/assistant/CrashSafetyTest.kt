@@ -128,6 +128,14 @@ URL https://user:password@example.com/path
     }
 
     @Test
+    fun tamperedEncryptedValuesFailClosed() {
+        val value = SecureKeyStore.encrypt(ctx, "api-key-secret")
+        val changed = value.dropLast(2) + if (value.last() == 'A') "B" else "A"
+        assertEquals("", SecureKeyStore.decrypt(ctx, changed))
+        assertTrue(SecureKeyStore.lastDecryptFailed)
+    }
+
+    @Test
     fun encryptedCrashReportCannotBeOpenedAsPlaintext() {
         val value = "api_key=private-test-value"
         val stored = SecureKeyStore.encrypt(ctx, value)
