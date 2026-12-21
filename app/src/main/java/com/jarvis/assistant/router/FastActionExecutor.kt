@@ -350,7 +350,25 @@ class FastActionExecutor(
             else -> AndroidSettings.ACTION_SETTINGS
         }
         val ok = startIntent(Intent(action)) || startIntent(Intent(AndroidSettings.ACTION_SETTINGS))
-        val name = cmd.page.replaceFirstChar { it.uppercase() }
+        val name = when (cmd.page) {
+            "wifi" -> "Wi-Fi"
+            "bluetooth" -> "Bluetooth"
+            "battery" -> "батарея"
+            "display" -> "экран"
+            "sound" -> "звук"
+            "location" -> "геолокация"
+            "airplane" -> "авиарежим"
+            "hotspot" -> "точка доступа"
+            "data" -> "мобильные данные"
+            "apps" -> "приложения"
+            "storage" -> "хранилище"
+            "accessibility" -> "специальные возможности"
+            "developer" -> "для разработчиков"
+            "date" -> "дата и время"
+            "language" -> "язык"
+            "notification" -> "уведомления"
+            else -> "общие"
+        }
         return when {
             !ok -> Result(true, false, "Не удалось открыть настройки.")
             cmd.toggleRequested -> Result(true, true, "Android не позволяет приложениям менять параметр «$name» напрямую, поэтому я открыл его настройки.")
@@ -362,27 +380,41 @@ class FastActionExecutor(
         val intent = Intent(AlarmClock.ACTION_SET_ALARM)
             .putExtra(AlarmClock.EXTRA_HOUR, cmd.hour)
             .putExtra(AlarmClock.EXTRA_MINUTES, cmd.minute)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis")
+            .putExtra(AlarmClock.EXTRA_MESSAGE, "Джарвис")
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         val ok = startIntent(intent)
-        val h12 = if (cmd.hour % 12 == 0) 12 else cmd.hour % 12
-        val label = "%d:%02d %s".format(Locale.US, h12, cmd.minute, if (cmd.hour < 12) "AM" else "PM")
-        return Result(true, ok, if (ok) "I've asked your clock app to set an alarm for $label." else "I couldn't find a clock app to set the alarm.")
+        val label = "%02d:%02d".format(Locale.ROOT, cmd.hour, cmd.minute)
+        return Result(true, ok, if (ok) "Будильник установлен на $label." else "Не удалось найти приложение часов, чтобы установить будильник.")
     }
 
     private fun setTimer(cmd: FastCommand.SetTimer): Result {
         val intent = Intent(AlarmClock.ACTION_SET_TIMER)
             .putExtra(AlarmClock.EXTRA_LENGTH, cmd.seconds)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, "Jarvis")
+            .putExtra(AlarmClock.EXTRA_MESSAGE, "Джарвис")
             .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         val ok = startIntent(intent)
-        val minutes = cmd.seconds / 60
-        val label = when {
-            cmd.seconds % 3600 == 0 -> "${cmd.seconds / 3600} hour"
-            minutes > 0 && cmd.seconds % 60 == 0 -> "$minutes minute"
-            else -> "${cmd.seconds} second"
+        val label = durationLabelRu(cmd.seconds)
+        return Result(true, ok, if (ok) "Таймер установлен на $label." else "Не удалось найти приложение часов, чтобы установить таймер.")
+    }
+
+    private fun durationLabelRu(seconds: Int): String {
+        val hours = seconds / 3600
+        val minutes = seconds / 60
+        return when {
+            seconds % 3600 == 0 -> "$hours ${pluralRu(hours, "час", "часа", "часов")}"
+            minutes > 0 && seconds % 60 == 0 -> "$minutes ${pluralRu(minutes, "минута", "минуты", "минут")}"
+            else -> "$seconds ${pluralRu(seconds, "секунда", "секунды", "секунд")}"
         }
-        return Result(true, ok, if (ok) "I've asked your clock app to start a $label timer." else "I couldn't find a clock app to start the timer.")
+    }
+
+    private fun pluralRu(value: Int, one: String, few: String, many: String): String {
+        val n = value % 100
+        return when {
+            n in 11..14 -> many
+            value % 10 == 1 -> one
+            value % 10 in 2..4 -> few
+            else -> many
+        }
     }
 
     // ---- Actions inside other apps ----
@@ -399,26 +431,26 @@ class FastActionExecutor(
         if (!installed) {
             val url = "https://www.youtube.com/results?search_query=" + URLEncoder.encode(query, "UTF-8")
             val ok = startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            return Result(true, ok, if (ok) "YouTube isn't installed, so I searched for $query in the browser. I can't start playback there." else "I couldn't open YouTube.")
+            return Result(true, ok, if (ok) "YouTube не установлен. Я нашёл «$query» в браузере, но не могу запустить там воспроизведение." else "Не удалось открыть YouTube.")
         }
         val search = Intent(Intent.ACTION_SEARCH).setPackage(YouTubeAction.packageName).putExtra(android.app.SearchManager.QUERY, query)
-        if (!svc.launch(search)) return Result(true, false, "I couldn't open YouTube's search.")
+        if (!svc.launch(search)) return Result(true, false, "Не удалось открыть поиск YouTube.")
         recordStep("Requested a search in YouTube.")
         if (!svc.waitForForeground(YouTubeAction.packageName, 6_000)) {
-            return Result(true, false, "I asked YouTube to search for $query, but I couldn't confirm that it opened.")
+            return Result(true, false, "Попросил YouTube найти «$query», но не смог подтвердить, что поиск открылся.")
         }
         recordStep("Opened YouTube.")
         val pick = waitForResult(svc, YouTubeAction, 8_000)
-            ?: return Result(true, false, "YouTube is showing results for $query, but I couldn't pick a video myself. It's on the screen.")
+            ?: return Result(true, false, "YouTube показывает результаты по запросу «$query», но я не смог выбрать видео. Результаты уже на экране.")
         recordStep("Found a video in the search results.")
         if (!canAct()) return Result(true, false, "Задача остановлена.")
         val tapped = svc.tapVideoResult(pick.first, pick.second)
-        if (!tapped.startsWith("Tapped")) return Result(true, false, "I found a video but couldn't tap it.")
+        if (!tapped.startsWith("Tapped")) return Result(true, false, "Нашёл видео, но не смог открыть его.")
         val am = app.getSystemService(AudioManager::class.java)
         recordStep("Tapped the video.")
         val title = pick.second
-        return if (waitUntil(9_000) { am.isMusicActive }) Result(true, true, "Playing $title.")
-        else Result(true, false, "I opened $title, but I can't confirm that it's playing. It may be loading or showing an ad.")
+        return if (waitUntil(9_000) { am.isMusicActive }) Result(true, true, "Воспроизводится «$title».")
+        else Result(true, false, "Открыл «$title», но не могу подтвердить воспроизведение. Возможно, видео загружается или показывает рекламу.")
     }
 
     /** Reads the screen every half second until [action] finds a result to tap. Returns the element id and a title. */
@@ -525,7 +557,7 @@ class FastActionExecutor(
         val s = rt.status
         return when (action) {
             RuntimeAction.DOWNLOAD -> when {
-                rt.hasModel() -> Result(true, true, "The on-device model is already installed.")
+                rt.hasModel() -> Result(true, true, "Локальная модель уже установлена.")
                 s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> Result(true, true, "It's already downloading${if (s.percent >= 0) ", ${s.percent} percent done" else ""}.")
                 else -> {
                     val allowMobileData = settings.downloadModelOnMobile
