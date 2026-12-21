@@ -1,5 +1,7 @@
 package com.jarvis.assistant.contacts
 
+import android.annotation.SuppressLint
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -52,7 +54,9 @@ class ContactResolver(context: Context) {
     }
 
     /** True while a phone call is in progress. Needs the phone-state permission; false if it cannot be read. */
+    @SuppressLint("MissingPermission")
     fun inCall(): Boolean = try {
+        // Optional state check only; without READ_PHONE_STATE this fails closed and never affects call control.
         app.getSystemService(TelecomManager::class.java)?.isInCall == true
     } catch (_: SecurityException) {
         false
