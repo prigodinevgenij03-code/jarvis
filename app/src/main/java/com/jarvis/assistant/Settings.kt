@@ -122,7 +122,7 @@ class Settings(context: Context) {
     var personalNotes: String
         get() {
             val stored = prefs.getString("notes", "") ?: ""
-            val value = SecureKeyStore.decrypt(prefsContext, stored)
+            val value = runCatching { SecureKeyStore.decrypt(prefsContext, stored) }.getOrDefault("")
             if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
                 prefs.edit().putString("notes", SecureKeyStore.encrypt(prefsContext, value)).commit()
             }
@@ -172,7 +172,9 @@ class Settings(context: Context) {
         val result = (0 until arr.length()).map { index ->
             val stored = arr.getJSONObject(index)
             val rawKey = stored.optString("key")
-            val plainKey = SecureKeyStore.decrypt(prefsContext, rawKey)
+            // A corrupted or temporarily unavailable Keystore entry must not crash the whole app.
+            // Keep the ciphertext intact and fail closed by presenting an empty credential.
+            val plainKey = runCatching { SecureKeyStore.decrypt(prefsContext, rawKey) }.getOrDefault("")
             if (rawKey.isNotEmpty() && !rawKey.startsWith("enc:v1:")) {
                 stored.put("key", SecureKeyStore.encrypt(prefsContext, plainKey))
                 migrated = true
@@ -271,7 +273,7 @@ class Settings(context: Context) {
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
         val storedKey = prefs.getString("tts_${id}_key", "")!!
-        val voiceKey = SecureKeyStore.decrypt(prefsContext, storedKey)
+        val voiceKey = runCatching { SecureKeyStore.decrypt(prefsContext, storedKey) }.getOrDefault("")
         if (voiceKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
             prefs.edit().putString("tts_${id}_key", SecureKeyStore.encrypt(prefsContext, voiceKey)).commit()
         }
@@ -375,7 +377,7 @@ class Settings(context: Context) {
     var runtimeApiKey: String
         get() {
             val stored = prefs.getString("runtime_key", "") ?: ""
-            val value = SecureKeyStore.decrypt(prefsContext, stored)
+            val value = runCatching { SecureKeyStore.decrypt(prefsContext, stored) }.getOrDefault("")
             if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
                 prefs.edit().putString("runtime_key", SecureKeyStore.encrypt(prefsContext, value)).commit()
             }
