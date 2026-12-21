@@ -33,6 +33,15 @@ class SensitiveFilterTest {
         }
     }
 
+    @Test fun apiTokensAndJwtCredentialsRequireManualEntry() {
+        for (text in listOf(
+            "sk-abcdefghijklmnopqrstuvwxyz123456",
+            "AIza123456789012345678901234567890",
+            "ghp_abcdefghijklmnopqrstuvwxyz123456",
+            "eyJabcdefghijk1234567890.abcdefghijklmnop.abcdefghijklmnop",
+        )) assertTrue(text, SensitiveFilter.isSensitiveInput(text))
+    }
+
     @Test fun longNumbersAreRejected() {
         assertTrue(SensitiveFilter.isSensitive("1234 5678 9012"))
         assertFalse(SensitiveFilter.isSensitive("meeting room 123"))
