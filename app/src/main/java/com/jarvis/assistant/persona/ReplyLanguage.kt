@@ -16,7 +16,7 @@ object ReplyLanguage {
             "This rule overrides the language of the screen, app names, earlier messages, tool results, and retrieved content."
         "hi" -> "The user may speak Hindi or Hinglish. Understand it, but always answer in English, in Latin letters, " +
             "because the selected default voice may speak English only."
-        else -> "Always answer in English, even when the request, the screen or earlier messages contain Hindi or another language."
+        else -> "The user prefers Russian. Write every user-facing answer, voice sentence, question and task summary in natural Russian using Cyrillic. Avoid English filler or preambles. Keep product names and exact quotations unchanged only when necessary."
     }
 
     /**
