@@ -7,6 +7,7 @@ import android.database.SQLException
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
+import com.jarvis.assistant.SecureKeyStore
 import com.jarvis.assistant.router.AppMatcher
 
 /**
@@ -16,12 +17,12 @@ import com.jarvis.assistant.router.AppMatcher
 class MemoryStore private constructor(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
 
+    private val appContext = context.applicationContext
+
     enum class Kind { ALIAS, FACT, TASK }
 
     /** One row as shown in the Memories screen. */
     data class Item(val kind: Kind, val id: Long, val title: String, val detail: String)
-
-    @Volatile private var ftsReady = false
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -34,16 +35,12 @@ class MemoryStore private constructor(context: Context) :
         )
         createTaskTable(db)
         addReplaySchema(db)
-        try {
-            db.execSQL("CREATE VIRTUAL TABLE fact_fts USING fts4(text)")
-        } catch (_: SQLException) {
-            // Full-text search is optional; searches fall back to LIKE.
-        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createTaskTable(db)
         if (oldVersion < 3) addReplaySchema(db)
+        if (oldVersion < 4) migrateLegacyText(db)
     }
 
     private fun createTaskTable(db: SQLiteDatabase) {
@@ -64,10 +61,45 @@ class MemoryStore private constructor(context: Context) :
 
     override fun onOpen(db: SQLiteDatabase) {
         db.transaction {
-            execSQL("INSERT INTO task_step(task_id,label) SELECT id,'Interrupted' FROM task WHERE state = 'Running'")
+            execSQL(
+                "INSERT INTO task_step(task_id,label) SELECT id, ? FROM task WHERE state = 'Running'",
+                arrayOf(encryptText("Interrupted")),
+            )
             execSQL("UPDATE task SET state = 'Interrupted' WHERE state = 'Running'")
         }
-        ftsReady = db.rawQuery("SELECT name FROM sqlite_master WHERE name = 'fact_fts'", null).use { it.moveToFirst() }
+    }
+
+    private fun encryptText(value: String): String = SecureKeyStore.encrypt(appContext, value)
+
+    private fun decryptText(value: String): String = SecureKeyStore.decrypt(appContext, value)
+
+    /**
+     * Existing version-3 databases contain plaintext personal notes and replay history. Encrypt every
+     * user-controlled text column in one transaction, then remove the plaintext FTS index. The row IDs,
+     * timestamps and task states remain unchanged.
+     */
+    private fun migrateLegacyText(db: SQLiteDatabase) {
+        db.transaction {
+            encryptLegacyColumn(db, "alias", "phrase")
+            encryptLegacyColumn(db, "alias", "target")
+            encryptLegacyColumn(db, "alias", "label")
+            encryptLegacyColumn(db, "fact", "text")
+            encryptLegacyColumn(db, "task", "text")
+            encryptLegacyColumn(db, "task_step", "label")
+            execSQL("DROP TABLE IF EXISTS fact_fts")
+        }
+    }
+
+    private fun encryptLegacyColumn(db: SQLiteDatabase, table: String, column: String) {
+        db.rawQuery("SELECT id, $column FROM $table", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val value = cursor.getString(1).orEmpty()
+                if (value.isNotEmpty() && !SecureKeyStore.isEncrypted(value)) {
+                    val updated = ContentValues().apply { put(column, encryptText(value)) }
+                    db.update(table, updated, "id = ?", arrayOf(cursor.getLong(0).toString()))
+                }
+            }
+        }
     }
 
     // ---- App names the user taught ----
@@ -76,35 +108,49 @@ class MemoryStore private constructor(context: Context) :
     fun addAlias(phrase: String, target: String, label: String) {
         val key = AppMatcher.cleanQuery(phrase)
         if (key.isEmpty() || target.isBlank()) return
-        val v = ContentValues().apply {
-            put("phrase", key)
-            put("target", target)
-            put("label", label.take(60))
+        upsertAlias(key, target, label)
+    }
+
+    private fun upsertAlias(phrase: String, target: String, label: String) {
+        val db = writableDatabase
+        // Randomized AES-GCM ciphertext cannot be used as a UNIQUE/search key. Compare the small
+        // alias table after decrypting in memory, then update by its stable row ID.
+        val existingId = db.rawQuery("SELECT id, phrase FROM alias", null).use { cursor ->
+            var found: Long? = null
+            while (cursor.moveToNext()) {
+                if (decryptText(cursor.getString(1)) == phrase) {
+                    found = cursor.getLong(0)
+                    break
+                }
+            }
+            found
+        }
+        val values = ContentValues().apply {
+            put("phrase", encryptText(phrase))
+            put("target", encryptText(target))
+            put("label", encryptText(label.take(60)))
             put("hits", 0)
             put("updated", System.currentTimeMillis())
         }
-        writableDatabase.insertWithOnConflict("alias", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+        if (existingId != null) db.update("alias", values, "id = ?", arrayOf(existingId.toString()))
+        else db.insert("alias", null, values)
     }
 
     /** Teaches that [phrase] (as the recognizer hears it) means [meaning]. Stored as an alias whose target starts with "text:". */
     fun addPhraseCorrection(phrase: String, meaning: String) {
         val key = AppMatcher.cleanQuery(phrase)
         if (key.isEmpty() || meaning.isBlank()) return
-        val v = ContentValues().apply {
-            put("phrase", key)
-            put("target", "text:" + meaning.trim().take(60))
-            put("label", meaning.trim().take(60))
-            put("hits", 0)
-            put("updated", System.currentTimeMillis())
-        }
-        writableDatabase.insertWithOnConflict("alias", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+        upsertAlias(key, "text:" + meaning.trim().take(60), meaning.trim().take(60))
     }
 
     /** All taught phrase corrections: what the recognizer hears -> what the user means. */
     fun phraseCorrections(): Map<String, String> {
         val out = LinkedHashMap<String, String>()
-        readableDatabase.rawQuery("SELECT phrase, target FROM alias WHERE target LIKE 'text:%'", null).use {
-            while (it.moveToNext()) out[it.getString(0)] = it.getString(1).removePrefix("text:")
+        readableDatabase.rawQuery("SELECT phrase, target FROM alias", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val target = decryptText(cursor.getString(1))
+                if (target.startsWith("text:")) out[decryptText(cursor.getString(0))] = target.removePrefix("text:")
+            }
         }
         return out
     }
@@ -112,12 +158,22 @@ class MemoryStore private constructor(context: Context) :
     /** Package name taught for [phrase], or null. Counts a use. */
     fun appAlias(phrase: String): String? {
         val db = writableDatabase
-        val target = db.rawQuery("SELECT target FROM alias WHERE phrase = ?", arrayOf(phrase)).use {
-            if (it.moveToFirst()) it.getString(0) else null
-        } ?: return null
-        if (target.startsWith("text:")) return null // a phrase correction, not an app
-        db.execSQL("UPDATE alias SET hits = hits + 1 WHERE phrase = ?", arrayOf(phrase))
-        return target
+        var id: Long? = null
+        var target: String? = null
+        db.rawQuery("SELECT id, phrase, target FROM alias", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                if (decryptText(cursor.getString(1)) == phrase) {
+                    id = cursor.getLong(0)
+                    target = decryptText(cursor.getString(2))
+                    break
+                }
+            }
+        }
+        val rowId = id ?: return null
+        val result = target.orEmpty()
+        if (result.startsWith("text:")) return null // a phrase correction, not an app
+        db.execSQL("UPDATE alias SET hits = hits + 1 WHERE id = ?", arrayOf(rowId))
+        return result
     }
 
     // ---- Notes the user asked to keep ----
@@ -127,20 +183,26 @@ class MemoryStore private constructor(context: Context) :
         val clean = MemoryPrompt.sanitize(text, 200)
         if (clean.length < 3) return -1
         val db = writableDatabase
-        val existing = db.rawQuery("SELECT id FROM fact WHERE lower(text) = lower(?)", arrayOf(clean)).use {
-            if (it.moveToFirst()) it.getLong(0) else -1L
+        val existing = db.rawQuery("SELECT id, text FROM fact", null).use { cursor ->
+            var found = -1L
+            while (cursor.moveToNext()) {
+                if (decryptText(cursor.getString(1)).equals(clean, ignoreCase = true)) {
+                    found = cursor.getLong(0)
+                    break
+                }
+            }
+            found
         }
         if (existing >= 0) {
             db.execSQL("UPDATE fact SET updated = ?, style = ? WHERE id = ?", arrayOf(System.currentTimeMillis(), if (style) 1 else 0, existing))
             return existing
         }
         val v = ContentValues().apply {
-            put("text", clean)
+            put("text", encryptText(clean))
             put("style", if (style) 1 else 0)
             put("updated", System.currentTimeMillis())
         }
         val id = db.insert("fact", null, v)
-        if (id >= 0) ftsPut(db, id, clean)
         prune(db)
         return id
     }
@@ -149,9 +211,7 @@ class MemoryStore private constructor(context: Context) :
         val clean = MemoryPrompt.sanitize(text, 200)
         if (clean.length < 3) return
         val db = writableDatabase
-        db.execSQL("UPDATE fact SET text = ?, updated = ? WHERE id = ?", arrayOf(clean, System.currentTimeMillis(), id))
-        ftsDelete(db, id)
-        ftsPut(db, id, clean)
+        db.execSQL("UPDATE fact SET text = ?, updated = ? WHERE id = ?", arrayOf(encryptText(clean), System.currentTimeMillis(), id))
     }
 
     /** Notes about how to answer (short answers, language), always sent along with a request. */
@@ -160,23 +220,19 @@ class MemoryStore private constructor(context: Context) :
 
     /** Notes related to [query]: full-text search when available, otherwise a plain word match. */
     fun search(query: String, limit: Int = 4): List<MemoryFact> {
-        val terms = MemoryPrompt.searchTerms(query)
+        val terms = MemoryPrompt.searchTerms(query).map { it.lowercase() }
         if (terms.isEmpty()) return emptyList()
-        if (ftsReady) {
-            try {
-                val match = terms.joinToString(" OR ") { "$it*" }
-                return readFacts(
-                    "SELECT f.id, f.text, f.style FROM fact f JOIN fact_fts ON f.id = fact_fts.docid " +
-                        "WHERE fact_fts MATCH ? ORDER BY f.updated DESC LIMIT ?",
-                    arrayOf(match, limit.toString()),
-                )
-            } catch (_: SQLException) {
-                // fall through to LIKE
+        // The text column is authenticated ciphertext, so matching happens only after decryption in memory.
+        readableDatabase.rawQuery("SELECT id, text, style FROM fact ORDER BY updated DESC", null).use { cursor ->
+            val out = ArrayList<MemoryFact>()
+            while (cursor.moveToNext() && out.size < limit) {
+                val text = decryptText(cursor.getString(1))
+                if (text.isNotEmpty() && terms.any { text.lowercase().contains(it) }) {
+                    out += MemoryFact(cursor.getLong(0), text, cursor.getInt(2) == 1)
+                }
             }
+            return out
         }
-        val where = terms.joinToString(" OR ") { "lower(text) LIKE ?" }
-        val args = terms.map { "%$it%" } + limit.toString()
-        return readFacts("SELECT id, text, style FROM fact WHERE $where ORDER BY updated DESC LIMIT ?", args.toTypedArray())
     }
 
     /**
@@ -205,7 +261,7 @@ class MemoryStore private constructor(context: Context) :
         val clean = MemoryPrompt.sanitize(text, 80)
         if (clean.isEmpty() || SensitiveFilter.isSensitive(text) || SensitiveFilter.isSensitive(clean)) return null
         val values = ContentValues().apply {
-            put("text", clean)
+            put("text", encryptText(clean))
             put("ok", ok)
             put("updated", System.currentTimeMillis())
             put("state", state)
@@ -223,7 +279,7 @@ class MemoryStore private constructor(context: Context) :
         val clean = MemoryPrompt.sanitize(label, 160)
         if (clean.isBlank() || SensitiveFilter.isSensitive(label)) return
         // A user can delete an entry while its task is still running.
-        writableDatabase.execSQL("INSERT INTO task_step(task_id, label) SELECT id, ? FROM task WHERE id = ? AND state = 'Running'", arrayOf(clean, id))
+        writableDatabase.execSQL("INSERT INTO task_step(task_id, label) SELECT id, ? FROM task WHERE id = ? AND state = 'Running'", arrayOf(encryptText(clean), id))
     }
 
     fun finishTask(id: Long, state: String) {
@@ -236,7 +292,7 @@ class MemoryStore private constructor(context: Context) :
 
     fun steps(id: Long): List<String> = readableDatabase.rawQuery(
         "SELECT label FROM task_step WHERE task_id = ? ORDER BY id", arrayOf(id.toString())
-    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+    ).use { cursor -> buildList { while (cursor.moveToNext()) add(decryptText(cursor.getString(0))) } }
 
     fun history(limit: Int = MAX_TASKS): List<Item> = readableDatabase.rawQuery(
         "SELECT id, text, COALESCE(state, CASE ok WHEN 1 THEN 'Completed' ELSE 'Failed' END), updated FROM task ORDER BY id DESC LIMIT ?",
@@ -246,7 +302,7 @@ class MemoryStore private constructor(context: Context) :
         buildList {
             while (cursor.moveToNext()) {
                 val whenStarted = date.format(java.util.Date(cursor.getLong(3)))
-                add(Item(Kind.TASK, cursor.getLong(0), cursor.getString(1), "${cursor.getString(2)} · $whenStarted"))
+                add(Item(Kind.TASK, cursor.getLong(0), decryptText(cursor.getString(1)), "${cursor.getString(2)} · $whenStarted"))
             }
         }
     }
@@ -255,14 +311,20 @@ class MemoryStore private constructor(context: Context) :
 
     /** Earlier tasks that share words with [query], newest first. */
     fun relatedTasks(query: String, limit: Int = 3): List<String> {
-        val terms = MemoryPrompt.searchTerms(query)
+        val terms = MemoryPrompt.searchTerms(query).map { it.lowercase() }
         if (terms.isEmpty()) return emptyList()
-        val where = terms.joinToString(" OR ") { "lower(text) LIKE ?" }
-        val args = terms.map { "%$it%" } + limit.toString()
-        return readableDatabase.rawQuery("SELECT text, ok FROM task WHERE for_context = 1 AND (state IS NULL OR state IN ('Completed','Failed')) AND ($where) ORDER BY id DESC LIMIT ?", args.toTypedArray()).use {
-            val l = ArrayList<String>()
-            while (it.moveToNext()) l += it.getString(0) + if (it.getInt(1) == 1) "" else " (did not work)"
-            l
+        return readableDatabase.rawQuery(
+            "SELECT text, ok FROM task WHERE for_context = 1 AND (state IS NULL OR state IN ('Completed','Failed')) ORDER BY id DESC",
+            null,
+        ).use { cursor ->
+            val out = ArrayList<String>()
+            while (cursor.moveToNext() && out.size < limit) {
+                val text = decryptText(cursor.getString(0))
+                if (text.isNotEmpty() && terms.any { text.lowercase().contains(it) }) {
+                    out += text + if (cursor.getInt(1) == 1) "" else " (did not work)"
+                }
+            }
+            out
         }
     }
 
@@ -272,10 +334,10 @@ class MemoryStore private constructor(context: Context) :
         val db = readableDatabase
         val items = ArrayList<Item>()
         db.rawQuery("SELECT id, phrase, label FROM alias ORDER BY updated DESC", null).use {
-            while (it.moveToNext()) items += Item(Kind.ALIAS, it.getLong(0), "\"${it.getString(1)}\" opens ${it.getString(2)}", "App name")
+            while (it.moveToNext()) items += Item(Kind.ALIAS, it.getLong(0), "\" ${decryptText(it.getString(1))}\" opens ${decryptText(it.getString(2))}", "App name")
         }
         db.rawQuery("SELECT id, text, style FROM fact ORDER BY updated DESC", null).use {
-            while (it.moveToNext()) items += Item(Kind.FACT, it.getLong(0), it.getString(1), if (it.getInt(2) == 1) "How to answer" else "Note")
+            while (it.moveToNext()) items += Item(Kind.FACT, it.getLong(0), decryptText(it.getString(1)), if (it.getInt(2) == 1) "How to answer" else "Note")
         }
         items += history(30)
         return items
@@ -301,28 +363,30 @@ class MemoryStore private constructor(context: Context) :
         val db = writableDatabase
         var removed = 0
 
-        // App aliases can be short (for example, "yt"), so remove exact
-        // alias/label matches before applying the minimum length for facts.
+        // Aliases can be short, so compare decrypted phrase/label values exactly.
         val phrase = AppMatcher.cleanQuery(what)
-        removed += db.delete(
-            "alias",
-            "phrase = ? OR lower(label) = ?",
-            arrayOf(phrase, w),
-        )
+        val aliasIds = db.rawQuery("SELECT id, phrase, label FROM alias", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    if (decryptText(cursor.getString(1)) == phrase || decryptText(cursor.getString(2)).lowercase() == w) {
+                        add(cursor.getLong(0))
+                    }
+                }
+            }
+        }
+        aliasIds.forEach { removed += db.delete("alias", "id = ?", arrayOf(it.toString())) }
 
         // Avoid deleting unrelated facts from very short search terms.
         if (w.length < 3) return removed
 
-        val ids = db.rawQuery(
-            "SELECT id FROM fact WHERE lower(text) LIKE ?",
-            arrayOf("%$w%"),
-        ).use {
-            val l = ArrayList<Long>()
-            while (it.moveToNext()) l += it.getLong(0)
-            l
+        val factIds = db.rawQuery("SELECT id, text FROM fact", null).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    if (decryptText(cursor.getString(1)).lowercase().contains(w)) add(cursor.getLong(0))
+                }
+            }
         }
-
-        ids.forEach { delete(Kind.FACT, it); removed++ }
+        factIds.forEach { delete(Kind.FACT, it); removed++ }
         return removed
     }
 
@@ -331,7 +395,7 @@ class MemoryStore private constructor(context: Context) :
         db.delete("alias", null, null)
         db.delete("fact", null, null)
         db.delete("task", null, null)
-        if (ftsReady) runCatching { db.execSQL("DELETE FROM fact_fts") }
+
     }
 
     // ---- helpers ----
@@ -339,19 +403,14 @@ class MemoryStore private constructor(context: Context) :
     private fun readFacts(sql: String, args: Array<String>): List<MemoryFact> =
         readableDatabase.rawQuery(sql, args).use { c: Cursor ->
             val out = ArrayList<MemoryFact>()
-            while (c.moveToNext()) out += MemoryFact(c.getLong(0), c.getString(1), c.getInt(2) == 1)
+            while (c.moveToNext()) out += MemoryFact(c.getLong(0), decryptText(c.getString(1)), c.getInt(2) == 1)
             out
         }
 
-    private fun ftsPut(db: SQLiteDatabase, id: Long, text: String) {
-        if (!ftsReady) return
-        runCatching { db.execSQL("INSERT INTO fact_fts(docid, text) VALUES (?, ?)", arrayOf(id, text)) }
-    }
-
-    private fun ftsDelete(db: SQLiteDatabase, id: Long) {
-        if (!ftsReady) return
-        runCatching { db.execSQL("DELETE FROM fact_fts WHERE docid = ?", arrayOf(id)) }
-    }
+    // Retained as no-ops for the existing pruning/deletion call sites. Plaintext full-text indexes
+    // are intentionally not maintained for encrypted note bodies.
+    private fun ftsPut(db: SQLiteDatabase, id: Long, text: String) = Unit
+    private fun ftsDelete(db: SQLiteDatabase, id: Long) = Unit
 
     private fun prune(db: SQLiteDatabase) {
         val count = db.rawQuery("SELECT COUNT(*) FROM fact", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
@@ -371,7 +430,7 @@ class MemoryStore private constructor(context: Context) :
 
     companion object {
         private const val DB_NAME = "jarvis_memory.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
         const val MAX_FACTS = 300
         const val MAX_TASKS = 100
 
