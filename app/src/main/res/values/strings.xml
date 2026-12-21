@@ -69,7 +69,7 @@
     <string name="engine_system">System voice</string>
     <string name="wake_phrase_value">Wake phrase · %1$s</string>
     <string name="custom_wake_title">Custom wake phrase</string>
-    <string name="custom_wake_message">Add an English phrase to use alongside Hey Jarvis. Clear it to use the default.</string>
+    <string name="custom_wake_message">Add an English phrase to use alongside Hey Jarvis. The Russian pronunciation “Джарвис” is also accepted. Clear it to use the default.</string>
     <string name="wake_phrase_invalid">Use English letters and spaces, up to 40 characters.</string>
     <string name="voice_speed">Speed %1$.2f×</string>
     <string name="add_key_first">Add your %1$s API key first.</string>
@@ -78,6 +78,7 @@
     <string name="kokoro_slow">On this phone Kokoro takes %1$.1f seconds to make each second of speech, so it pauses between phrases. A cloud voice or the phone\'s own voice won\'t pause.</string>
     <string name="played_backup">%1$s\nPlayed the backup voice instead.</string>
     <string name="kokoro_problem">Kokoro problem: %1$s</string>
+    <string name="voice_system_problem">Could not speak the reply. Check that the required voice is installed in Android text-to-speech settings.</string>
     <string name="openai_key_hint">Get a key at platform.openai.com → API keys. If you\'ve added an OpenAI model, its key is used automatically.</string>
     <string name="openai_voice_hint">alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer or verse</string>
     <string name="elevenlabs_key_hint">Get a key at elevenlabs.io → Developers → API keys.</string>
@@ -105,6 +106,7 @@
     <string name="mode_offline">Offline</string>
     <string name="lang_en">English · offline</string>
     <string name="lang_hi">Hindi / Hinglish · Google</string>
+    <string name="lang_ru">Russian · online</string>
     <string name="runtime_unsupported">This build has no on-device runtime. The model in Termux or your cloud models are used instead.</string>
     <string name="runtime_downloading_percent">Downloading the on-device model: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">Downloading the on-device model… (%1$s)</string>
@@ -124,6 +126,8 @@
     <string name="mode_offline_hint">Only the on-phone model answers. Nothing leaves your phone.</string>
     <string name="lang_hi_hint">Uses Google speech recognition (needs the Google app; it may use the internet). Wake word still works offline. Replies are spoken in English.</string>
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
+    <string name="lang_ru_hint">Uses Android/Google online speech recognition; audio may be processed by its provider. Install a Russian voice in Android text-to-speech settings for spoken replies. Built-in offline recognition and Kokoro currently support English only.</string>
+    <string name="offline_ru_asr_unavailable">Offline Russian recognition is not available yet. Switch AI mode to Auto or Online for voice commands, or type the command.</string>
     <string name="models_title">Models</string>
     <string name="models_intro">Jarvis uses your primary model (★). Tap a model to edit it or make it primary.</string>
     <string name="no_models">No models yet</string>
