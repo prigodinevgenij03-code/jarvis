@@ -331,10 +331,10 @@ class Settings(context: Context) {
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
-    /** "en" = offline English; "hi" = Google Hindi/Hinglish; "ru" = Google Russian recognizer. */
+    /** Jarvis is Russian-first: command recognition, model prompts and speech stay in Russian. */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "ru") ?: "ru"
-        set(v) = prefs.edit().putString("speech_lang", v.takeIf { it in setOf("en", "hi", "ru") } ?: "en").apply()
+        get() = "ru"
+        set(@Suppress("UNUSED_PARAMETER") value) { prefs.edit().putString("speech_lang", "ru").apply() }
 
     /** Allow the Android speech service (often Google's online recognizer) to receive microphone audio. Off by default. */
     var allowGoogleSpeechRecognition: Boolean
