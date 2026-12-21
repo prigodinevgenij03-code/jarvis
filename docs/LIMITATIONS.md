@@ -5,7 +5,7 @@
 - Android 10+ blocks apps from switching Wi-Fi, Bluetooth or airplane mode directly; Jarvis opens the right settings page and says so.
 - Contact calls can use a spoken confirmation tied to the selected number. For a sensitive or ambiguous on-screen control, the person reviews and taps the control on the phone.
 - Alarms and timers are handed to your clock app; Android gives no confirmation, so Jarvis says "I've asked your clock app".
-- "Hey Jarvis" with the screen off works only while the microphone service is allowed to keep running; some phones silence it. Jarvis detects a silenced microphone and reopens it, but whether it keeps hearing you on your Realme with the screen off is a device question.
+- «Привет, Джарвис» with the screen off works only while Android allows the microphone foreground service to keep running; some phones silence it or restrict it under battery optimisation. Jarvis detects a silenced microphone and reopens it, but reliable screen-off wake detection must still be verified on each device.
 
 **Local model (Termux)**
 - Starting `llama-server` from the app needs the Termux "run commands" permission and `allow-external-apps`. Whether the **Google Play build of Termux** (yours: `googleplay.2026.10.09`) accepts these external commands on Android 16 could not be checked here. If it does not, the Termux:Boot script and `start-llama.sh` still work; the app then reports "the local model didn't start" and uses a cloud model if the internet works.
@@ -13,8 +13,8 @@
 - A 1.5B model answered a Hinglish chat prompt with nonsense in your test. Automatic mode sends Hindi/Hinglish chat to the cloud.
 
 **Speech**
-- Offline recognition (Kroko) and offline voice (Kokoro v0_19) are English-only. Hindi/Hinglish commands use Google's recognizer (needs the Google app, may use the internet). Replies are spoken in English. Offline Hindi would need a new recognizer and voice model; none was added because none could be tested here.
-- "Hey Jarvis" is detected offline; in Auto and Online modes the system recognizer handles Hindi commands, and follow-up listening without the wake word is turned off.
+- Russian wake phrase and command recognition use the local sherpa-onnx T-One CTC model. The microphone audio is not sent to Google for this path. This model is for speech recognition, not speech synthesis: Russian replies use Android system TTS with ru-RU, so the phone must have a Russian system voice installed. Kokoro v0_19 remains an optional English-only voice and is not used for Russian replies. Configured cloud TTS may support Russian depending on the provider and selected voice.
+- «Привет, Джарвис» is detected by the local Russian ASR model in Offline, Auto and Online modes. The same on-device recognizer transcribes the command after activation. English custom wake phrases still use the optional English keyword model.
 
 **Not implemented**
 - Streaming the model's answer into speech sentence by sentence (Kokoro already speaks a finished answer sentence by sentence).
@@ -35,7 +35,7 @@
 - About 1 GB of RAM while loaded. It stops after 20 idle minutes and when Android asks apps to trim memory.
 
 **Wake word**
-- No claim of reliability is made. The change is a hypothesis-driven fix (see ARCHITECTURE). Screen-off behaviour depends on the phone's background-microphone policy. Detection rates exist for synthetic speech only (`RealEngineTestTuning`: Kokoro voices at several volumes over added hiss); there are none for a real voice on a phone. In a noisy room a quiet voice is still missed: gain cannot separate speech from noise that is as loud as it is.
+- No claim of real-world wake reliability is made until the model is tested on a physical phone. Screen-off behaviour depends on Android's background-microphone policy. Detection rates for the Russian T-One model, false wake-ups, recognition latency and battery use have not yet been measured with a real speaker on the target device. In a noisy room a quiet voice may still be missed: gain cannot separate speech from noise that is as loud as it is.
 
 **Calls and contacts**
 - Names are matched in Latin and Devanagari scripts; nicknames you use that are not in the contact list are not guessed. A call is never placed on a guess (weak matches are always confirmed). Without the call permission Jarvis opens the dialer instead. "Call connected" is claimed only if the phone-state permission lets it see the call.
