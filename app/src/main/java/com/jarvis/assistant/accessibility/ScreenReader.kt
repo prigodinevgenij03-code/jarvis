@@ -132,9 +132,8 @@ object ScreenReader {
     }
 
     /**
-     * A window with a password field is withheld whole, because a parent may repeat a child's text. Large screens (a
-     * YouTube feed has well over a thousand views) used to be withheld too, which left phone control blind in them; now
-     * only the first [MAX_INSPECTED] views are inspected, and password fields beyond them are still skipped by [walk].
+     * A window with a password or private-value field is withheld whole, because a parent may repeat a child's text.
+     * Normal screen reading is bounded for performance; screenshot inspection fails closed if the scan limit is reached.
      */
     internal fun containsSensitiveContent(root: AccessibilityNodeInfo, failClosedOnLimit: Boolean = false): Boolean {
         val pending = ArrayDeque<AccessibilityNodeInfo>()
