@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
+import com.jarvis.assistant.R
 import com.jarvis.assistant.SecureKeyStore
 import com.jarvis.assistant.router.AppMatcher
 
@@ -313,10 +314,18 @@ class MemoryStore private constructor(context: Context) :
         arrayOf(limit.toString())
     ).use { cursor ->
         val date = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+        fun stateLabel(state: String): String = appContext.getString(when (state) {
+            "Completed" -> R.string.state_completed
+            "Failed" -> R.string.state_failed_task
+            "Running" -> R.string.state_running
+            "Interrupted" -> R.string.state_interrupted
+            "Cancelled" -> R.string.state_cancelled
+            else -> R.string.state_failed_task
+        })
         buildList {
             while (cursor.moveToNext()) {
                 val whenStarted = date.format(java.util.Date(cursor.getLong(3)))
-                add(Item(Kind.TASK, cursor.getLong(0), decryptText(cursor.getString(1)), "${cursor.getString(2)} · $whenStarted"))
+                add(Item(Kind.TASK, cursor.getLong(0), decryptText(cursor.getString(1)), "${stateLabel(cursor.getString(2))} · $whenStarted"))
             }
         }
     }
@@ -347,11 +356,18 @@ class MemoryStore private constructor(context: Context) :
     fun all(): List<Item> {
         val db = readableDatabase
         val items = ArrayList<Item>()
-        db.rawQuery("SELECT id, phrase, label FROM alias ORDER BY updated DESC", null).use {
-            while (it.moveToNext()) items += Item(Kind.ALIAS, it.getLong(0), "\" ${decryptText(it.getString(1))}\" opens ${decryptText(it.getString(2))}", "App name")
+        db.rawQuery("SELECT id, phrase, label FROM alias ORDER BY updated DESC", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val phrase = decryptText(cursor.getString(1))
+                val label = decryptText(cursor.getString(2))
+                items += Item(Kind.ALIAS, cursor.getLong(0), appContext.getString(R.string.alias_opens, phrase, label), appContext.getString(R.string.detail_app_name))
+            }
         }
-        db.rawQuery("SELECT id, text, style FROM fact ORDER BY updated DESC", null).use {
-            while (it.moveToNext()) items += Item(Kind.FACT, it.getLong(0), decryptText(it.getString(1)), if (it.getInt(2) == 1) "How to answer" else "Note")
+        db.rawQuery("SELECT id, text, style FROM fact ORDER BY updated DESC", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val detail = if (cursor.getInt(2) == 1) R.string.detail_how_to_answer else R.string.detail_note
+                items += Item(Kind.FACT, cursor.getLong(0), decryptText(cursor.getString(1)), appContext.getString(detail))
+            }
         }
         items += history(30)
         return items
