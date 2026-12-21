@@ -32,7 +32,7 @@ object ScreenReader {
             if (w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) return@mapNotNull null
             val root = w.root ?: return@mapNotNull null
             if (root.packageName?.toString() == service.packageName) return@mapNotNull null
-            Triple(w, root, containsSensitiveContent(root))
+            Triple(w, root, containsSensitiveContent(root, failClosedOnLimit = true))
         }
         val app = roots.firstOrNull { it.first.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.first.isActive }
             ?: roots.firstOrNull { it.first.type == AccessibilityWindowInfo.TYPE_APPLICATION }
@@ -40,9 +40,10 @@ object ScreenReader {
         if (roots.isEmpty()) return ScreenSnapshot("No window is open yet. Wait a moment and look again.", elements, null)
 
         val screen = Rect().also { service.resources.displayMetrics.let { m -> it.set(0, 0, m.widthPixels, m.heightPixels) } }
-        out.append("Screen size: ${screen.width()}x${screen.height()}. Foreground app: ${foreground ?: "unknown"}\n")
+        out.append("Foreground app: ${foreground ?: "unknown"}\n")
         for ((w, root, private) in roots) {
-            out.append("-- ${windowType(w.type)} window: ${w.title ?: root.packageName} --\n")
+            val title = redactValue(w.title, editable = false)?.takeIf { it.isNotBlank() } ?: root.packageName?.toString().orEmpty()
+            out.append("-- ${windowType(w.type)} window: $title --\n")
             if (private) { out.append("(private: this window has a password field, so its contents are not shown)\n"); continue }
             walk(root, 0, elements, out, screen, maxElements)
         }
@@ -98,7 +99,7 @@ object ScreenReader {
             if (!hint.isNullOrBlank() && hint != text) out.append(" hint=\"").append(hint).append('"')
             node.viewIdResourceName?.substringAfter(":id/")?.let { out.append(" id=").append(it) }
             if (flags.isNotEmpty()) out.append(" {").append(flags.joinToString(",")).append('}')
-            out.append(" @(").append(bounds.centerX()).append(',').append(bounds.centerY()).append(")\n")
+            out.append("\n")
             childDepth = depth + 1
         }
         for (i in 0 until node.childCount) {
