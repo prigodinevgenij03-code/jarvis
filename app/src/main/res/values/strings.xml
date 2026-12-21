@@ -105,6 +105,8 @@
     <string name="mode_offline">Offline</string>
     <string name="lang_en">English · offline</string>
     <string name="lang_hi">Hindi / Hinglish · Google</string>
+    <string name="lang_ru">Russian · Google</string>
+    <string name="lang_ru_hint">Google speech recognition listens in Russian. It may use the internet. Replies are generated in Russian; local playback uses the phone's installed Russian text-to-speech voice.</string>
     <string name="runtime_unsupported">This build has no on-device runtime. The model in Termux or your cloud models are used instead.</string>
     <string name="runtime_downloading_percent">Downloading the on-device model: %1$d%% (%2$s)</string>
     <string name="runtime_downloading">Downloading the on-device model… (%1$s)</string>
