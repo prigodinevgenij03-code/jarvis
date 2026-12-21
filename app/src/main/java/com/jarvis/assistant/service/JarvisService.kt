@@ -657,7 +657,7 @@ class JarvisService : Service() {
         val wasPaused = pausedRoutine != null
         pausedRoutine = null
         val outcome = board.foreground()?.let { board.cancel(it.id) }
-        outcome?.let { history.finish(it.task.id, "Cancelled") }
+        outcome?.let { history.finish(it.task.id, "Отменено") }
         cancelled = true
         taskId++ // anything still working for the old foreground id is now stale
         activeSession?.cancel()
