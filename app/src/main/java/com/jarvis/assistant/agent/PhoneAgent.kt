@@ -218,8 +218,7 @@ class PhoneAgent(
                         a.getDouble("x2").toFloat(), a.getDouble("y2").toFloat(),
                         a.optLong("duration_ms", 400).coerceIn(50, 3000),
                     )) "Swiped." else "Swipe failed."
-                "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false),
-                    confirmed = false)
+                "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false))
                 "scroll" -> a11y.scroll(a.optIntOrNull("element_id"), a.optString("direction", "down"))
                 "press_key" -> a.getString("key").let {
                     if (it in setOf("back", "home", "recents", "notifications", "quick_settings")) a11y.pressKey(it)
