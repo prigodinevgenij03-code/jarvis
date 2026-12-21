@@ -109,8 +109,31 @@ class CrashSafetyTest {
         val report = CrashReporter.pending(ctx)
         assertNotNull(report)
         assertTrue(report!!.contains("IllegalStateException: boom"))
+        assertTrue("the report file is encrypted at rest", File(ctx.filesDir, "last_crash.txt").readText().startsWith("enc:v1:"))
         CrashReporter.dismiss(ctx)
         assertNull(CrashReporter.pending(ctx))
+    }
+
+    @Test
+    fun crashReportsRedactCredentialsBeforeSharing() {
+        val secret = "sk-12345678901234567890"
+        val report = """authorization: Bearer $secret
+api_key=$secret
+URL https://user:password@example.com/path
+?access_token=$secret"""
+        val safe = CrashReporter.redact(report)
+        assertFalse(safe.contains(secret))
+        assertFalse(safe.contains("user:password@"))
+        assertTrue(safe.contains("[REDACTED]"))
+    }
+
+    @Test
+    fun encryptedCrashReportCannotBeOpenedAsPlaintext() {
+        val value = "api_key=private-test-value"
+        val stored = SecureKeyStore.encrypt(ctx, value)
+        assertTrue(stored.startsWith("enc:v1:"))
+        assertFalse(stored.contains("private-test-value"))
+        assertEquals(value, SecureKeyStore.decrypt(ctx, stored))
     }
 
     @Test
