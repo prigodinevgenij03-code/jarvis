@@ -47,7 +47,7 @@ class AiRouter(
     override fun ready(profile: ModelProfile, hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         if (profile.runtimeClient != null) return builtinReady(hasAlternative, status)
         if (settings.aiMode == AiMode.OFFLINE || !Endpoints.secure(profile.toConfig().baseUrl)) {
-            status("Cloud and LAN models need HTTPS; plain HTTP is allowed only on localhost or 127.0.0.1.")
+            status("Для облачных и сетевых моделей требуется HTTPS. Обычный HTTP разрешён только для localhost или 127.0.0.1.")
             return false
         }
         if (!Endpoints.isLoopback(profile.baseUrl)) return true
@@ -68,7 +68,7 @@ class AiRouter(
         val rt = runtime ?: return false
         if (!rt.hasModel()) {
             if (settings.aiMode == AiMode.OFFLINE) {
-                status("Download the on-device model in Settings to use Offline mode.")
+                status("Скачайте локальную модель в настройках, чтобы использовать автономный режим.")
                 return false
             }
             // The user enabled the embedded model: prepare it on Wi-Fi even when the API is configured as fallback.
@@ -86,7 +86,7 @@ class AiRouter(
             }
             return false
         }
-        status("Starting my on-device model…")
+        status("Запускаю локальную модель…")
         return rt.ensureRunning()
     }
 
