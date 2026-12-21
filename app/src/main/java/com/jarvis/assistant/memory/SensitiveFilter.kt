@@ -6,11 +6,10 @@ package com.jarvis.assistant.memory
  */
 object SensitiveFilter {
     private val WORDS = Regex(
-        """\b(password|passcode|pass word|pin|otp|one time (?:password|code)|cvv|cvc|card number|credit card|debit card|aadhaar|aadhar|""" +
-            """pan card|ssn|social security|bank account|account number|ifsc|upi pin|secret key|private key|api key|access token|login code|recovery code)\b""",
+        """(?<![\\p{L}\\p{N}_])(password|passcode|pass word|pin|otp|one time (?:password|code)|cvv|cvc|card number|credit card|debit card|aadhaar|aadhar|pan card|ssn|social security|bank account|account number|ifsc|upi pin|secret key|private key|api key|access token|login code|recovery code|парол(?:ь|я|и|ей)|пин(?:код|-код)?|одноразов(?:ый|ого) код|код из смс|смс-код|код подтверждения|номер карты|банковск(?:ая|ой) карта|сч[её]т|номер сч[её]та|секретн(?:ый|ого) ключ|приватн(?:ый|ого) ключ|ключ доступа|токен доступа|api[- ]ключ|логин|код восстановления|паспорт|снилс|инн|भुगतान पिन|पासवर्ड|पिन कोड|ओटीपी|गुप्त कुंजी|एक्सेस टोकन)(?![\\p{L}\\p{N}_])""",
         RegexOption.IGNORE_CASE,
     )
-    private val LONG_NUMBER = Regex("""(?:\d[ -]?){12,}""")
+    private val LONG_NUMBER = Regex("""(?:\\d[ -]?){12,}""")
 
     fun isSensitive(text: String): Boolean = WORDS.containsMatchIn(text) || LONG_NUMBER.containsMatchIn(text)
 
