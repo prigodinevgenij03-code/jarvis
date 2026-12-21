@@ -13,6 +13,7 @@ object SensitiveFilter {
     private val EMAIL = Regex("""(?i)[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}""")
     private val PHONE_OR_ID = Regex("""(?<![\p{L}\d])(?:\+?\d{1,3}[\s().-]*)?(?:\d[\s().-]*){9,14}(?!\d)""")
     private val IBAN = Regex("""(?i)\b[A-Z]{2}\d{2}(?:[\s-]*[A-Z0-9]){11,30}\b""")
+    private val API_SECRET = Regex("""(?i)\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b""")
 
     fun isSensitive(text: String): Boolean = WORDS.containsMatchIn(text) || LONG_NUMBER.containsMatchIn(text)
 
@@ -22,7 +23,7 @@ object SensitiveFilter {
 
     /** Secrets and bare short numeric codes must be entered by the person, not typed by the agent into an app. */
     fun isSensitiveInput(text: String): Boolean =
-        isSensitive(text) || Regex("""^\s*\d{4,8}\s*$""").matches(text)
+        isSensitive(text) || API_SECRET.containsMatchIn(text) || Regex("""^\s*\d{4,8}\s*$""").matches(text)
 
     const val REFUSAL = "I won't store that, because it looks like a password or a private number."
 }
