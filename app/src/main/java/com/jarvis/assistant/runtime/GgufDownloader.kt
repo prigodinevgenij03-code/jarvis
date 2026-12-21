@@ -187,7 +187,7 @@ class GgufDownloader(
             if (code == 200 && done > 0) { target.delete(); done = 0 } // server ignored the Range header: start over
             else if (code != 200 && code != 206) throw IOException("The server answered $code")
             if (code == 206) {
-                val range = Regex("""^bytes (\\d+)-(\\d+)/(\\d+)$""")
+                val range = Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
                     .matchEntire(c.getHeaderField("Content-Range").orEmpty())
                     ?: throw IOException("The server returned an invalid Content-Range header")
                 val start = range.groupValues[1].toLong()
