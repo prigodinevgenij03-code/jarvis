@@ -23,6 +23,15 @@ class RussianVoiceTest {
     }
 
     @Test
+    fun russianWakePhraseIsDetectedByTheLocalSpeechTranscript() {
+        assertTrue(VoiceInput.isRussianWakeTranscript("Привет, Джарвис"))
+        assertTrue(VoiceInput.isRussianWakeTranscript("привет джарвис открой настройки"))
+        assertTrue(VoiceInput.isRussianWakeTranscript("Эй, Джарвис"))
+        assertFalse(VoiceInput.isRussianWakeTranscript("Привет, как дела"))
+        assertFalse(VoiceInput.isRussianWakeTranscript("Открой настройки"))
+    }
+
+    @Test
     fun russianWakeWordsAreRemovedFromCommandTranscript() {
         assertEquals("Открой настройки", VoiceInput.clean("Привет, Джарвис, открой настройки"))
         assertEquals("Поставь таймер на десять минут", VoiceInput.clean("Джарвис поставь таймер на десять минут"))
