@@ -82,15 +82,23 @@ class MemoryStore private constructor(context: Context) :
      * timestamps and task states remain unchanged.
      */
     private fun migrateLegacyText(db: SQLiteDatabase) {
-        db.transaction {
-            encryptLegacyColumn(db, "alias", "phrase")
-            encryptLegacyColumn(db, "alias", "target")
-            encryptLegacyColumn(db, "alias", "label")
-            encryptLegacyColumn(db, "fact", "text")
-            encryptLegacyColumn(db, "task", "text")
-            encryptLegacyColumn(db, "task_step", "label")
-            execSQL("DROP TABLE IF EXISTS fact_fts")
+        // SQLiteOpenHelper already wraps onUpgrade in a transaction. Avoid starting a nested
+        // transaction there, while keeping direct migration calls atomic in tests/tools.
+        if (db.inTransaction()) {
+            migrateLegacyTextRows(db)
+        } else {
+            db.transaction { migrateLegacyTextRows(db) }
         }
+    }
+
+    private fun migrateLegacyTextRows(db: SQLiteDatabase) {
+        encryptLegacyColumn(db, "alias", "phrase")
+        encryptLegacyColumn(db, "alias", "target")
+        encryptLegacyColumn(db, "alias", "label")
+        encryptLegacyColumn(db, "fact", "text")
+        encryptLegacyColumn(db, "task", "text")
+        encryptLegacyColumn(db, "task_step", "label")
+        db.execSQL("DROP TABLE IF EXISTS fact_fts")
     }
 
     private fun encryptLegacyColumn(db: SQLiteDatabase, table: String, column: String) {
