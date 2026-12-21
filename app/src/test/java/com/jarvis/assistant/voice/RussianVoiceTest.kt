@@ -13,6 +13,8 @@ class RussianVoiceTest {
         assertEquals(WakePhrase.DEFAULT, WakePhrase.normalize("Привет, Джарвис"))
         assertEquals(WakePhrase.DEFAULT, WakePhrase.normalize("Эй, Джарвис"))
         assertTrue(WakePhrase.isValid(WakePhrase.DEFAULT))
+        assertTrue(WakePhrase.isRussianPhrase(WakePhrase.DEFAULT))
+        assertTrue(WakePhrase.isRussianPhrase("Привет, Джарвис"))
     }
 
     @Test
@@ -29,6 +31,9 @@ class RussianVoiceTest {
         assertTrue(VoiceInput.isRussianWakeTranscript("Эй, Джарвис"))
         assertFalse(VoiceInput.isRussianWakeTranscript("Привет, как дела"))
         assertFalse(VoiceInput.isRussianWakeTranscript("Открой настройки"))
+        assertTrue(VoiceInput.isStopCommand("Стоп"))
+        assertTrue(VoiceInput.isStopCommand("Остановись"))
+        assertTrue(VoiceInput.isBargeIn("стоп", setOf("я", "говорю")))
     }
 
     @Test
