@@ -255,4 +255,29 @@
     <string name="steps_load_failed">Couldn’t load the recorded steps.</string>
     <string name="no_steps">No steps were recorded for this task.</string>
     <string name="step_of">Step %1$d of %2$d\n\n%3$s</string>
+
+    <string name="task_step_command_received">Command received.</string>
+    <string name="task_step_phone_control_started">Started phone control with %1$s.</string>
+    <string name="task_step_answer_requested">Requested an answer from %1$s.</string>
+    <string name="task_step_answer_received">Received the answer.</string>
+    <string name="task_step_model_failed">The model request failed.</string>
+    <string name="task_step_unknown_action">The model requested an unknown action.</string>
+    <string name="task_step_no_answer">No answer received.</string>
+    <string name="task_step_user_answer_received">Received your answer.</string>
+    <string name="task_step_background">Moved to the background.</string>
+    <string name="task_step_youtube_search">Requested a search in YouTube.</string>
+    <string name="task_step_youtube_opened">Opened YouTube.</string>
+    <string name="task_step_video_found">Found a video in the search results.</string>
+    <string name="task_step_video_tapped">Tapped the video.</string>
+    <string name="task_step_tapped_by_user">Tapped by you.</string>
+    <string name="task_step_tapped_field">Tapped text field.</string>
+    <string name="task_step_focus_failed">Could not focus field.</string>
+    <string name="task_step_text_typed">Typed text.</string>
+    <string name="task_step_waited">Waited.</string>
+    <string name="task_step_swiped">Swiped.</string>
+    <string name="task_step_swipe_failed">Swipe failed.</string>
+    <string name="task_step_tap_failed">Tap failed.</string>
+    <string name="task_step_stopped">Task stopped.</string>
+    <string name="task_step_action_failed">Could not finish the %1$s step.</string>
+    <string name="task_step_app_opened">Opened %1$s.</string>
 </resources>
