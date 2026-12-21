@@ -213,6 +213,8 @@ class JarvisService : Service() {
             // Android refuses microphone services without the permission, or when started from the background.
             Log.w(TAG, "could not start in the foreground", e)
             startFailed = true
+            status = "Не удалось запустить Джарвиса в фоновом режиме. Проверьте разрешение на микрофон."
+            statusListener?.invoke(status)
             stopSelf()
             return
         }
@@ -300,7 +302,9 @@ class JarvisService : Service() {
         privacyPrefs.unregisterOnSharedPreferenceChangeListener(modeChanged)
         running = false
         phase = Phase.OFF
-        status = "Выключен"
+        status = if (startFailed) {
+            "Не удалось запустить Джарвиса в фоновом режиме. Проверьте разрешение на микрофон."
+        } else "Выключен"
         statusListener?.invoke(status)
         JarvisAccessibilityService.instance?.bubble?.refresh()
         cancelled = true
@@ -1272,8 +1276,8 @@ class JarvisService : Service() {
         private const val TRIM_RUNNING_CRITICAL = 15 // ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
 
         /** The chat model's system prompt. It changes only with the language setting, so it stays cacheable. */
-        fun chatPrompt(speechLanguage: String) = "You are Jarvis, a helpful Android phone assistant. " +
-            "Reply naturally and concisely. ${ReplyLanguage.instruction(speechLanguage)} " +
+        fun chatPrompt(@Suppress("UNUSED_PARAMETER") speechLanguage: String) = "You are Jarvis, a helpful Android phone assistant. " +
+            "Reply naturally and concisely. ${ReplyLanguage.instruction("ru")} " +
             "You are in conversation mode and cannot operate the phone in this mode. " +
             "Never claim you performed a phone action."
 

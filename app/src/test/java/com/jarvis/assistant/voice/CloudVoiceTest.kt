@@ -205,10 +205,12 @@ class CloudVoiceTest {
         waitFor { org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance() != null }
         val tts = org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance()!!
         shadowOf(tts).onInitListener.onInit(android.speech.tts.TextToSpeech.SUCCESS)
-        waitFor { shadowOf(tts).lastSpokenText != null }
-        assertEquals("Hello there.", shadowOf(tts).lastSpokenText)
         waitFor { done }
-        assertTrue("finishes once the backup voice is done", done)
+        // Robolectric has no installed ru-RU engine; Jarvis must report the missing Russian voice
+        // and finish the callback rather than silently speaking English.
+        assertNull(shadowOf(tts).lastSpokenText)
+        assertTrue("finishes even when no Russian system voice is installed", done)
+        assertTrue("reports the missing local voice", speaker.playbackFailed)
     }
 
     @Test

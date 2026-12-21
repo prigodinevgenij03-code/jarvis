@@ -22,6 +22,8 @@ class ArcReactorViewTest {
             val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
             val view = ArcReactorView(activity).apply {
                 animate = false
+                setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                setWillNotDraw(false)
                 this.mode = mode
             }
             activity.setContentView(view)

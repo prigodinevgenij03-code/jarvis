@@ -71,27 +71,17 @@ class CrashSafetyTest {
         val controller = Robolectric.buildService(JarvisService::class.java).create().startCommand(0, 1)
         assertTrue(JarvisService.running)
         assertTrue("reports the problem instead of crashing: ${JarvisService.status}",
-            waitFor { JarvisService.status.contains("couldn't start") })
+            waitFor { JarvisService.status.contains("Не удалось запустить") })
         controller.destroy()
         assertFalse(JarvisService.running)
     }
 
     @Test
-    fun kokoroFailingFallsBackAndStillFinishesSpeaking() {
-        fakeInstall(Kokoro.modelDir(ctx), listOf("voices.bin", "model.int8.onnx", "tokens.txt"))
-        markVerified(Kokoro.modelDir(ctx), ModelDownloader.KOKORO_SHA256)
+    fun russianModeNeverUsesEnglishKokoroVoice() {
+        Settings(ctx).voiceEngine = "kokoro"
         val speaker = Speaker(ctx)
-        assertTrue(speaker.usingKokoro)
-        var done = false
-        speaker.speak("Hello there.") { done = true }
-        assertTrue(waitFor { Kokoro.failed })
-        assertFalse("switches to the system voice", speaker.usingKokoro)
-        // The sentence Kokoro could not say is spoken by Android's voice instead of being skipped.
-        assertTrue(waitFor { ShadowTextToSpeech.getLastTextToSpeechInstance() != null })
-        val tts = ShadowTextToSpeech.getLastTextToSpeechInstance()
-        shadowOf(tts).onInitListener.onInit(TextToSpeech.SUCCESS)
-        assertTrue(waitFor { shadowOf(tts).lastSpokenText == "Hello there." })
-        assertTrue("onDone still fires so the conversation can continue", waitFor { done })
+        assertFalse("Russian speech must use the Android ru-RU voice, not English Kokoro", speaker.usingKokoro)
+        assertEquals("system", Settings(ctx).voiceEngine)
     }
 
     @Test

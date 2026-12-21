@@ -139,7 +139,7 @@ sealed interface TaskControl {
         private val STATUS = Regex("""^\W*(?:what(?:'s| is| are)?\s+(?:you\s+doing|running|happening)|what\s+are\s+you\s+working\s+on|any\s+tasks?\s+running|task\s+status|status\s+of\s+(?:the\s+)?task|kya\s+kar\s+rahe\s+ho)\W*$""", OPT)
         private val RU_CANCEL = Regex("""^(?:пожалуйста\s+)?(?:отмени|отменить|останови|остановить|прекрати|прекратить|хватит|стоп)(?:\s+(?:эту\s+задачу|эту\s+команду|это|эту|этот|его|задачу|задание|команду))?$""", OPT)
         private val RU_CANCEL_THEN = Regex("""^(?:пожалуйста\s+)?(?:отмени|останови|прекрати)(?:\s+(?:эту\s+задачу|эту\s+команду|это|эту|этот|его|задачу|задание|команду))?[\s,.;:-]+(?:и\s+)?(.+)$""", OPT)
-        private val RU_BACKGROUND = Regex("""^(?:перенеси|переведи|оставь|выполняй)\s+(?:это\s+)?(?:в\s+фоне|в\s+фоновом\s+режиме)(?:[\s,.;:-]+и\s+(.+))?$""", OPT)
+        private val RU_BACKGROUND = Regex("""^(?:перенеси|переведи|оставь|выполняй)\s+(?:это\s+)?(?:в\s+фон(?:е)?|в\s+фоновом\s+режиме)(?:[\s,.;:-]+и\s+(.+))?$""", OPT)
         private val RU_STATUS = Regex("""^(?:что\s+(?:ты\s+)?(?:сейчас\s+)?делаешь|что\s+выполняется|какие\s+задачи\s+выполняются|статус\s+задачи|есть\s+ли\s+активные\s+задачи)$""", OPT)
         private fun trimEdgePunctuation(value: String) = value.trim().trim { !it.isLetterOrDigit() }
 

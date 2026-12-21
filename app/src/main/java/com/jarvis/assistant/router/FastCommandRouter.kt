@@ -95,6 +95,24 @@ object FastCommandRouter {
 
     /** Returns the command if [raw] is a complete simple command, otherwise null. */
     fun parse(raw: String): FastCommand? {
+        val rawRussian = raw.trim().lowercase()
+            .replace(Regex("[^\\\\p{L}\\\\p{M}\\\\p{N}\\\\s]"), " ")
+            .replace(Regex("\\\\s+"), " ")
+            .trim()
+        when {
+            RUSSIAN_TIME.matches(rawRussian) -> return FastCommand.Ask(QueryKind.TIME)
+            RUSSIAN_DATE.matches(rawRussian) -> return FastCommand.Ask(QueryKind.DATE)
+            RUSSIAN_BATTERY.matches(rawRussian) -> return FastCommand.Ask(QueryKind.BATTERY)
+        }
+        RU_MODE.matchEntire(rawRussian)?.let { match ->
+            return FastCommand.SetMode(
+                when (match.groupValues[1].lowercase()) {
+                    "онлайн" -> AiMode.ONLINE
+                    "автоматический", "авто" -> AiMode.AUTO
+                    else -> AiMode.OFFLINE
+                }
+            )
+        }
         val t = Lexicon.clean(raw)
         if (t.isEmpty()) return null
         when {

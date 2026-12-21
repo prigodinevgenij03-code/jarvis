@@ -62,6 +62,10 @@ class ArcReactorView @JvmOverloads constructor(
     private val pulseBounds = RectF()
     private val startTime = System.currentTimeMillis()
 
+    init {
+        setWillNotDraw(false)
+    }
+
     private var shaderMode: Mode? = null
     private var shaderWidth = -1
     private var shaderHeight = -1

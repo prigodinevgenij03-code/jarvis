@@ -1,5 +1,6 @@
 package com.jarvis.assistant.memory
 
+import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.jarvis.assistant.SecureKeyStore
@@ -52,16 +53,26 @@ class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context.applicat
             """.trimIndent()
         )
 
-        // Prepopulate standard Indian English / common aliases
-        db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('yt', 'YouTube', 'app', ${System.currentTimeMillis()});")
-        db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('insta', 'Instagram', 'app', ${System.currentTimeMillis()});")
-        db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('fb', 'Facebook', 'app', ${System.currentTimeMillis()});")
-        db.execSQL("INSERT OR IGNORE INTO aliases (trigger_phrase, target_name, alias_type, created_at) VALUES ('wp', 'WhatsApp', 'app', ${System.currentTimeMillis()});")
+        // Store built-in aliases encrypted at rest, just like aliases learned later.
+        listOf(
+            "yt" to "YouTube",
+            "insta" to "Instagram",
+            "fb" to "Facebook",
+            "wp" to "WhatsApp",
+        ).forEach { (trigger, target) ->
+            val values = ContentValues().apply {
+                put("trigger_phrase", SecureKeyStore.encrypt(appContext, trigger))
+                put("target_name", SecureKeyStore.encrypt(appContext, target))
+                put("alias_type", "app")
+                put("created_at", System.currentTimeMillis())
+            }
+            db.insertWithOnConflict("aliases", null, values, SQLiteDatabase.CONFLICT_IGNORE)
+        }
     }
 
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
-        db.execSQL("PRAGMA secure_delete = ON")
+        db.rawQuery("PRAGMA secure_delete = ON", null).use { cursor -> cursor.moveToFirst() }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {

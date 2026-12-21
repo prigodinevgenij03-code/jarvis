@@ -40,7 +40,7 @@ class MemoryStore private constructor(context: Context) :
         if (oldVersion < 2) createTaskTable(db)
         if (oldVersion < 3) addReplaySchema(db)
         if (oldVersion < 4 && newVersion >= 4) {
-            db.execSQL("PRAGMA secure_delete = ON")
+            db.rawQuery("PRAGMA secure_delete = ON", null).use { cursor -> cursor.moveToFirst() }
             encryptColumn(db, "alias", "phrase")
             encryptColumn(db, "alias", "target")
             encryptColumn(db, "alias", "label")
@@ -66,7 +66,7 @@ class MemoryStore private constructor(context: Context) :
     override fun onConfigure(db: SQLiteDatabase) {
         super.onConfigure(db)
         db.setForeignKeyConstraintsEnabled(true)
-        db.execSQL("PRAGMA secure_delete = ON")
+        db.rawQuery("PRAGMA secure_delete = ON", null).use { cursor -> cursor.moveToFirst() }
     }
 
     override fun onOpen(db: SQLiteDatabase) {
