@@ -30,7 +30,11 @@ class ArcReactorViewTest {
             val exact = View.MeasureSpec.makeMeasureSpec(96, View.MeasureSpec.EXACTLY)
             view.measure(exact, exact)
             view.layout(0, 0, 96, 96)
-            view.draw(Canvas(bitmap))
+            val canvas = Canvas(bitmap)
+            val draw = ArcReactorView::class.java.getDeclaredMethod("onDraw", Canvas::class.java).apply {
+                isAccessible = true
+            }
+            draw.invoke(view, canvas)
 
             var visiblePixels = 0
             for (y in 0 until bitmap.height) {

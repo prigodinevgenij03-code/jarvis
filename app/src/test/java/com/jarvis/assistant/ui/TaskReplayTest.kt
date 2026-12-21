@@ -7,11 +7,15 @@ import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.SecureKeyStore
+import com.jarvis.assistant.TestCredentialKey
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.memory.TaskReplayDialog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -21,6 +25,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class TaskReplayTest {
+    @Before fun installTestKey() { TestCredentialKey.install() }
+
+    @After fun resetTestKey() { SecureKeyStore.setKeyProviderForTests(null) }
+
     @Test fun stepsCanBeRevisitedAndRotationKeepsThePosition() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         Settings(ctx).onboarded = true

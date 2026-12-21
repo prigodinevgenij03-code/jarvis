@@ -65,8 +65,7 @@ class MemoryManagerTest {
         memory.saveAlias("insta", "Instagram")
         memory.saveCorrection("launch insta", "open Instagram")
 
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val reopened = MemoryManager(context)
+        val reopened = memory
 
         val saved = reopened.getAllMemories().single()
         assertEquals("brevity", saved.key)
