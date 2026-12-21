@@ -145,7 +145,7 @@ object ScreenReader {
             visited++
             if (sensitive(node) ||
                 listOf(node.text, node.contentDescription, node.hintText).any { value ->
-                    value?.toString()?.let(SensitiveFilter::isSensitiveInput) == true
+                    value?.toString()?.let { SensitiveFilter.isSensitiveInput(it) } == true
                 }) return true
             for (i in 0 until node.childCount) node.getChild(i)?.let(pending::add)
         }
