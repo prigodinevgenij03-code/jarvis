@@ -225,6 +225,7 @@ class SettingsFragment : Fragment() {
                 it.voiceError.visibility = if (error != null || factor != null) View.VISIBLE else View.GONE
                 it.voiceError.text = when {
                     factor != null -> it.root.context.getString(R.string.kokoro_slow, factor)
+                    settings.speechLanguage == "ru" -> it.root.context.getString(R.string.voice_system_problem)
                     cloud != null -> it.root.context.getString(R.string.played_backup, error)
                     else -> it.root.context.getString(R.string.kokoro_problem, error)
                 }
