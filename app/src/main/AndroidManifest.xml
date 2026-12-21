@@ -49,6 +49,9 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.Jarvis">
+        <meta-data
+            android:name="autoStoreLocales"
+            android:value="true" />
 
         <activity
             android:name=".ui.MainActivity"
