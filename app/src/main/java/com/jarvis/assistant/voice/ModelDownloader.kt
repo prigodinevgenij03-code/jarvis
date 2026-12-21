@@ -184,7 +184,7 @@ object ModelDownloader {
 
     internal const val VERIFIED_MARKER = ".jarvis-model-verified"
     internal const val WAKE_SHA256 = "f170013b4716e41b62b9bfd809687c207cef798ef9bc6534d524e17af9b6561a"
-    internal const val SPEECH_SHA256 = "c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834"
+    internal const val SPEECH_SHA256 = "b9c907450e99a6e5049e279bf18368a17db0bdc5e63b7fa978943138debbe3ae"
     internal const val KOKORO_SHA256 = "c9f0dd393615805b0bab050c340834d5e684e732aec91c0e860cd30e982c08bd"
 
     internal fun isVerified(target: File, requiredFiles: Set<String>, expectedSha256: String): Boolean =
