@@ -129,6 +129,7 @@
     <string name="local_loading">On-phone model (%1$s): loading…</string>
     <string name="local_down">On-phone model (%1$s): not running. Jarvis starts it through Termux when needed.</string>
     <string name="mode_auto_hint">Short, simple questions use the model on your phone. Hard, current-events or Hindi questions use your cloud models when the internet works.</string>
+    <string name="cloud_screen_hint">When a cloud or remote model controls apps, Jarvis sends accessible text and labels from the current screen with the request. Password fields, editable field contents and detected personal identifiers are hidden first. Use Offline mode or a trusted on-device model for private apps. Screenshots are a separate option and are off by default.</string>
     <string name="mode_online_hint">Cloud models first, the on-phone model if the internet is down.</string>
     <string name="mode_offline_hint">Only the on-phone model answers. Nothing leaves your phone.</string>
     <string name="lang_hi_hint">Uses Google speech recognition (needs the Google app; it may use the internet). Wake word still works offline. Replies are spoken in English.</string>
