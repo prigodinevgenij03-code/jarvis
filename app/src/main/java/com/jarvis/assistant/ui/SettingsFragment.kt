@@ -112,7 +112,7 @@ class SettingsFragment : Fragment() {
     private fun editWakePhrase() {
         val field = EditText(requireContext()).apply {
             setSingleLine()
-            hint = "Hey Computer"
+            hint = "Например, Привет, Джарвис"
             setText(settings.customWakePhrase)
         }
         val dialog = AlertDialog.Builder(requireContext())
@@ -214,7 +214,7 @@ class SettingsFragment : Fragment() {
         ui.previewButton.isEnabled = false
         ui.previewButton.text = getString(R.string.speaking_ellipsis)
         val speaker = preview ?: Speaker(requireContext()).also { preview = it }
-        speaker.speak("Good evening. This is the $voice voice. All systems are online and ready when you are.") {
+        speaker.speak("Добрый вечер. Это голос Джарвиса. Все системы готовы к работе.") {
             _ui?.let {
                 it.previewButton.isEnabled = true
                 it.previewButton.setText(R.string.preview_voice)
