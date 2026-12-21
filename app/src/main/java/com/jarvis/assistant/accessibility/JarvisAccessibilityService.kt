@@ -130,12 +130,17 @@ class JarvisAccessibilityService : AccessibilityService() {
         check(Settings(this).allowScreenshots) { "Screenshots are turned off in Settings." }
         // A screenshot contains pixels, not just accessible labels. Fail closed if any visible window
         // contains a password, verification code, card/account number or other value flagged as private.
-        val privateContentVisible = windows.any { window ->
-            if (window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) false
-            else runCatching {
+        val windowsToInspect = runCatching {
+            windows.filterNot { window ->
+                window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY ||
+                    runCatching { window.root?.packageName?.toString() == packageName }.getOrDefault(false)
+            }
+        }.getOrElse { throw IllegalStateException("Could not inspect visible windows safely.") }
+        check(windowsToInspect.isNotEmpty()) { "Screenshots are blocked because the visible screen could not be inspected." }
+        val privateContentVisible = windowsToInspect.any { window ->
+            runCatching {
                 val root = window.root ?: return@runCatching true
-                if (root.packageName?.toString() == packageName) false
-                else ScreenReader.containsSensitiveContent(root, failClosedOnLimit = true)
+                ScreenReader.containsSensitiveContent(root, failClosedOnLimit = true)
             }.getOrDefault(true)
         }
         check(!privateContentVisible) { "Screenshots are blocked while private information is visible." }
