@@ -113,6 +113,18 @@ class PrivacyBoundaryTest {
         assertEquals("Search the web", ScreenReader.redactValue("Search the web", editable = false))
     }
 
+    @Test fun screenLabelsCannotEchoEditableMessageOrSearchContents() {
+        val privateDraft = setOf("Meet me at 19:30")
+        assertEquals(
+            "[field contents hidden]",
+            ScreenReader.redactValue("Message draft: Meet me at 19:30", editable = false, hiddenValues = privateDraft),
+        )
+        assertEquals(
+            "Message",
+            ScreenReader.redactValue("Message", editable = false, hiddenValues = privateDraft),
+        )
+    }
+
     @Test fun screenshotsWithNonEmptyEditableFieldsAreBlocked() {
         val root = AccessibilityNodeInfo.obtain()
         root.isEditable = true
