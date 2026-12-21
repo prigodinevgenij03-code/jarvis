@@ -9,7 +9,9 @@ import com.google.android.material.chip.ChipGroup
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.TestCredentialKey
+import com.jarvis.assistant.SecureKeyStore
 import com.jarvis.assistant.ModelProfile
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -28,6 +30,11 @@ import org.robolectric.shadows.ShadowLooper
 class AppFlowTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private lateinit var settings: Settings
+
+    @After
+    fun clearTestCredentialKey() {
+        SecureKeyStore.setKeyProviderForTests(null)
+    }
 
     @Before
     fun setUp() {
