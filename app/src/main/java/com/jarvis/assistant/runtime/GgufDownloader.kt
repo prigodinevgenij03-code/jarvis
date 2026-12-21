@@ -143,7 +143,7 @@ class GgufDownloader(
             c.readTimeout = readTimeoutMs
             c.requestMethod = method
             c.setRequestProperty("User-Agent", "JarvisAssistant")
-            if (rangeFrom != null && rangeFrom > 0) c.setRequestProperty("Range", "bytes=$rangeFrom-")
+            if (rangeFrom != null && rangeFrom >= 0) c.setRequestProperty("Range", if (rangeFrom == 0L) "bytes=0-0" else "bytes=$rangeFrom-")
             val code = c.responseCode
             if (code in REDIRECT_CODES) {
                 val location = c.getHeaderField("Location") ?: throw IOException("Redirect without a location")
@@ -161,12 +161,20 @@ class GgufDownloader(
         throw IOException("Too many redirects")
     }
 
-    /** Resolve the final file size through a redirect chain; hashes are always pinned in app code, never trusted from HTTP headers. */
+    /**
+     * Resolve the final file size with a one-byte ranged GET. Some Hugging Face/Xet
+     * endpoints reject HEAD or omit Content-Length on redirected responses, while
+     * a ranged GET is supported by the actual file-serving path.
+     */
     private fun fetchRemote(): Remote {
-        val c = open(url, "HEAD", null)
+        val c = open(url, "GET", 0L)
         return try {
-            val size = c.getHeaderField("X-Linked-Size")?.toLongOrNull()
-                ?: c.getHeaderField("Content-Length")?.toLongOrNull()
+            val contentRange = Regex("""^bytes\\s+\\d+-\\d+/(\\d+)$""", RegexOption.IGNORE_CASE)
+                .matchEntire(c.getHeaderField("Content-Range").orEmpty())
+                ?.groupValues?.get(1)?.toLongOrNull()
+            val size = contentRange
+                ?: c.getHeaderField("X-Linked-Size")?.toLongOrNull()
+                ?: c.getHeaderField("Content-Length")?.toLongOrNull()?.takeIf { c.responseCode == 200 }
             Remote(size)
         } finally {
             c.disconnect()
