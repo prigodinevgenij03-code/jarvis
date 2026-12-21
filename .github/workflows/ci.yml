@@ -47,7 +47,6 @@ jobs:
       - name: Build on-device model runtimes
         id: llama-build
         if: steps.llama-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
         run: bash scripts/build-llama-android.sh
 
       - name: Cache completed native builds
@@ -57,8 +56,7 @@ jobs:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
-      # The APK is built and uploaded first, so a failing test or lint rule never hides an installable build.
-      # The tests and lint still run below and still turn the workflow red when they fail.
+      # The native runtime is mandatory: the ABI check below fails if any target APK lacks it.
       - name: Build debug APK
         run: |
           ./gradlew assembleDebug
