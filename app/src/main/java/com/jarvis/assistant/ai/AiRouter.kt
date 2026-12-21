@@ -71,11 +71,10 @@ class AiRouter(
                 status("Download the on-device model in Settings to use Offline mode.")
                 return false
             }
-            // Only download it unasked when it is the only brain Jarvis has; as a fallback it waits until it is wanted.
-            if (!hasCloudModel()) {
-                rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
-                status(rt.status.detail.ifBlank { "The on-device model is still downloading." })
-            }
+            // The user enabled the embedded model: prepare it on Wi-Fi even when the API is configured as fallback.
+            // Mobile data remains blocked unless the separate mobile-download setting is enabled.
+            rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
+            status(rt.status.detail.ifBlank { "Подготавливаю локальную модель Qwen. Пока она загружается, доступен подключённый API." })
             return false
         }
         if (rt.health() == ServerHealth.State.OK) { rt.touch(); return true }
