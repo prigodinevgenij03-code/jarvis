@@ -318,7 +318,7 @@ class Settings(context: Context) {
     /** "en" = offline English; "hi" = Google Hindi/Hinglish; "ru" = Google Russian recognizer. */
     var speechLanguage: String
         get() = prefs.getString("speech_lang", "en") ?: "en"
-        set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
+        set(v) = prefs.edit().putString("speech_lang", v.takeIf { it in setOf("en", "hi", "ru") } ?: "en").apply()
 
     /** Ask before placing calls or sending messages. */
     var confirmSensitive: Boolean
