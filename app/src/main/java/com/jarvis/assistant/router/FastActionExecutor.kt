@@ -22,6 +22,7 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.agent.SensitiveActions
 import com.jarvis.assistant.ai.AiMode
+import com.jarvis.assistant.ai.Connectivity
 import com.jarvis.assistant.apps.AppAction
 import com.jarvis.assistant.apps.ScreenItem
 import com.jarvis.assistant.apps.YouTubeAction
@@ -527,8 +528,16 @@ class FastActionExecutor(
                 rt.hasModel() -> Result(true, true, "The on-device model is already installed.")
                 s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> Result(true, true, "It's already downloading${if (s.percent >= 0) ", ${s.percent} percent done" else ""}.")
                 else -> {
-                    rt.startDownloadIfNeeded(allowMobileData = true) // the user asked for it explicitly
-                    Result(true, true, "Starting the download of the on-device model, about 1 gigabyte. I'll tell you when it's ready.")
+                    val allowMobileData = settings.downloadModelOnMobile
+                    rt.startDownloadIfNeeded(allowMobileData = allowMobileData)
+                    when {
+                        !Connectivity.isOnline(app) ->
+                            Result(true, false, "I haven't started the download. Connect to the internet and ask me again.")
+                        Connectivity.isMetered(app) && !allowMobileData ->
+                            Result(true, false, "I haven't started the 1 GB download because mobile-data downloads are disabled. Connect to Wi-Fi or enable mobile downloads in Settings.")
+                        else ->
+                            Result(true, true, "Starting the download of the on-device model, about 1 gigabyte. I'll tell you when it's ready.")
+                    }
                 }
             }
             RuntimeAction.STATUS -> Result(true, true, when (s.phase) {
