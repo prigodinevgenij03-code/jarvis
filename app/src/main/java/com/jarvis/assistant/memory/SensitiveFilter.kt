@@ -15,7 +15,7 @@ object SensitiveFilter {
 
     /** Secrets and bare short numeric codes must be entered by the person, not typed by the agent into an app. */
     fun isSensitiveInput(text: String): Boolean =
-        isSensitive(text) || Regex("""^\\s*\\d{4,8}\\s*$""").matches(text)
+        isSensitive(text) || Regex("""^\s*\d{4,8}\s*$""").matches(text)
 
     const val REFUSAL = "I won't store that, because it looks like a password or a private number."
 }
