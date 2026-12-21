@@ -23,6 +23,14 @@ class ReplyLanguageTest {
     }
 
     @Test
+    fun russianModeUsesRussianRecognitionAndRussianReplies() {
+        assertEquals("ru-RU", ReplyLanguage.recognizerTag("ru", Locale.US))
+        val ru = JarvisService.chatPrompt("ru")
+        assertTrue(ru.contains("Отвечай естественно и кратко на русском языке"))
+        assertTrue(ReplyLanguage.instruction("hi").contains("answer in English"))
+    }
+
+    @Test
     fun chatPromptAsksForEnglishInBothModes() {
         val en = JarvisService.chatPrompt("en")
         val hi = JarvisService.chatPrompt("hi")
