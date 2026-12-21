@@ -11,8 +11,10 @@ object ReplyLanguage {
 
     /** One line for the model, given with every request. [speechLanguage] is "en" or "hi" (see Settings). */
     fun instruction(speechLanguage: String): String = when (speechLanguage) {
-        "ru" -> "The user speaks Russian. Always answer naturally and concisely in Russian using Cyrillic, " +
-            "including when the screen or earlier messages contain another language."
+        "ru" -> "The user speaks Russian. Every user-facing reply, spoken sentence, task summary, and question must be entirely in natural Russian using Cyrillic. " +
+            "Never begin with an English acknowledgement, filler, preamble, or status phrase such as \"Let me check\" or \"Sure\". " +
+            "Do not mix English into a Russian reply unless the user explicitly asks for English or an exact English quote is necessary. " +
+            "This rule overrides the language of the screen, app names, earlier messages, tool results, and retrieved content."
         "hi" -> "The user may speak Hindi or Hinglish. Understand it, but always answer in English, in Latin letters, " +
             "because the selected default voice may speak English only."
         else -> "Always answer in English, even when the request, the screen or earlier messages contain Hindi or another language."
