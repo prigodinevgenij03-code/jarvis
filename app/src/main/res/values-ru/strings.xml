@@ -48,7 +48,7 @@
     <string name="setup_banner">Для работы Джарвису ещё нужно: %1$s. Нажмите, чтобы завершить настройку.</string>
     <string name="needs_mic">Сначала разрешите Джарвису использовать микрофон.</string>
     <string name="settings_title">Настройки</string>
-    <string name="kokoro_voice_tip">Голоса George и Lewis больше всего напоминают голоса из фильмов</string>
+    <string name="kokoro_voice_tip">Эта модель предназначена для английской речи и не используется в русской версии Джарвиса.</string>
     <string name="cloud_voice_note">Требуется интернет. Если облачный голос недоступен, Джарвис использует Kokoro или системный голос телефона.</string>
     <string name="preview_voice">Прослушать голос</string>
     <string name="section_listening">Прослушивание</string>
@@ -71,7 +71,7 @@
     <string name="allow_screenshots">Разрешить ИИ анализировать снимки экрана</string>
     <string name="max_steps">Максимум шагов на одну задачу</string>
     <string name="rerun_setup">Повторить первоначальную настройку</string>
-    <string name="engine_kokoro">Kokoro · на телефоне</string>
+    <string name="engine_kokoro">Kokoro · английский голос</string>
     <string name="engine_system">Системный голос</string>
     <string name="wake_phrase_value">Фраза активации · %1$s</string>
     <string name="custom_wake_title">Своя фраза активации</string>
@@ -199,8 +199,8 @@
     <string name="ob_bg_body">Разрешите Джарвису работать в фоне, чтобы он мог слышать «Привет, Джарвис» даже при выключенном экране.\n\nНа Samsung, Xiaomi и некоторых других телефонах также установите для Джарвиса режим батареи «Без ограничений».</string>
     <string name="continue_anyway">Всё равно продолжить</string>
     <string name="ob_dl_title">Слух и голос</string>
-    <string name="ob_dl_body">Три компонента, которые работают непосредственно на телефоне: распознавание фразы «Привет, Джарвис», локальная русская модель для команд и голос Kokoro. По возможности используйте Wi‑Fi. Общий объём загрузки — около 245 МБ.</string>
-    <string name="download_all">Скачать всё (около 245 МБ)</string>
+    <string name="ob_dl_body">Скачайте локальную русскую модель. Она распознаёт и фразу активации «Привет, Джарвис», и ваши команды прямо на телефоне. Записи с микрофона не отправляются в Google. Для основной русской работы достаточно этой модели; дополнительные английский детектор и голос Kokoro не требуются.</string>
+    <string name="download_all">Скачать русскую модель (около 123 МБ)</string>
     <string name="ob_model_title">Подключить интеллект</string>
     <string name="ob_model_body_none">Выберите ИИ для обработки запросов: Claude, OpenAI или модель на собственном компьютере через LM Studio либо Ollama. Позже можно добавить другие модели и выбрать основную.</string>
     <string name="ob_model_body">Для ответов будет использоваться %1$s. Позже можно добавить другие модели и изменить основную на странице моделей.</string>
@@ -214,11 +214,11 @@
     <string name="item_bg_title">Работа в фоне</string>
     <string name="item_bg_sub">Позволяет Джарвису слушать при выключенном экране</string>
     <string name="item_wake_title">Фраза активации</string>
-    <string name="item_wake_sub">Офлайн-распознавание фразы «Привет, Джарвис» · 17 МБ</string>
+    <string name="item_wake_sub">Дополнительный английский детектор и команда «Stop» · 17 МБ. Для русского не требуется.</string>
     <string name="item_speech_title">Распознавание речи</string>
-    <string name="item_speech_sub">Офлайн-распознавание русской речи · около 138 МБ</string>
-    <string name="item_voice_title">Голос Kokoro</string>
-    <string name="item_voice_sub">Естественный голос на телефоне · 100 МБ</string>
+    <string name="item_speech_sub">Русское распознавание фразы активации и команд · около 138 МБ</string>
+    <string name="item_voice_title">Дополнительный голос Kokoro</string>
+    <string name="item_voice_sub">Англоязычная модель. Для русской речи используется системный голос Android.</string>
     <string name="toast_a11y">Нажмите «Установленные приложения» или «Загруженные приложения», затем «Jarvis phone control» и включите службу.</string>
     <string name="toast_battery">Найдите Джарвиса в списке приложений и установите режим «Не ограничивать» или «Без ограничений».</string>
     <string name="unpacking">Распаковка…</string>
