@@ -107,6 +107,9 @@ class PrivacyBoundaryTest {
         assertEquals("[field contents hidden]", ScreenReader.redactValue("draft message", editable = true))
         assertEquals("[private text hidden]", ScreenReader.redactValue("verification code 123456", editable = false))
         assertEquals("[private text hidden]", ScreenReader.redactValue("1234 5678 9012", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("user@example.com", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("+1 (415) 555-0132", editable = false))
+        assertEquals("[private text hidden]", ScreenReader.redactValue("DE89 3704 0044 0532 0130 00", editable = false))
         assertEquals("Search the web", ScreenReader.redactValue("Search the web", editable = false))
     }
 
