@@ -56,20 +56,12 @@ class PhoneAgent(
     /** Short log of actions taken, so a fallback model can pick up where the last one stopped. */
     private val actionLog = mutableListOf<String>()
 
-    /** What was asked and answered just before, so follow-ups ("and tell her I'll be late") make sense. */
-    private var earlier = ""
 
     /**
      * Carries out [task]. [conversation] holds the previous requests and replies in this conversation
      * (oldest first), used only to understand references like "her" or "that one".
      */
     fun run(task: String, conversation: List<Pair<String, String>> = emptyList()): AgentResult {
-        earlier = if (conversation.isEmpty()) "" else
-            "Earlier in this conversation (oldest first):\n" +
-                conversation.joinToString("\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
-                "\nUse this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
-                "continues the earlier one (for example \"search for X\" or \"open the first video\" after an app was opened), " +
-                "carry on from the current screen in that app instead of starting over.\n\n"
         val a11y = JarvisAccessibilityService.instance
             ?: return AgentResult(false, "I can't control the phone yet. Please turn on phone control in the Jarvis app.")
         userConfirmed = false
@@ -95,7 +87,7 @@ class PhoneAgent(
                 continue
             }
             if (index > 0) host.status("${models[index - 1].name} failed, switching to ${profile.name}…")
-            when (val outcome = runWith(a11y, task, profile, config, takingOver = index > 0)) {
+            when (val outcome = runWith(a11y, task, profile, config, takingOver = index > 0, conversation = conversation)) {
                 is Outcome.Done -> {
                     gate.report(profile, true)
                     return outcome.result
@@ -116,7 +108,14 @@ class PhoneAgent(
         data class ModelFailed(val message: String, val limited: Boolean = false) : Outcome
     }
 
-    private fun runWith(a11y: JarvisAccessibilityService, task: String, profile: ModelProfile, config: ProviderConfig, takingOver: Boolean): Outcome {
+    private fun runWith(
+        a11y: JarvisAccessibilityService,
+        task: String,
+        profile: ModelProfile,
+        config: ProviderConfig,
+        takingOver: Boolean,
+        conversation: List<Pair<String, String>>,
+    ): Outcome {
         val name = profile.name
         compact = Endpoints.isLoopback(config.baseUrl)
         val sessionStartedAt = android.os.SystemClock.elapsedRealtime()
@@ -134,6 +133,8 @@ class PhoneAgent(
             "\n\nAnother assistant started this task and was interrupted. It already did these actions, in order:\n" +
                 actionLog.joinToString("\n") { "- $it" } + "\nCheck the current screen and continue from there; don't repeat anything already done (for example, don't send a message twice)."
         } else ""
+        val localOrSharedContext = profile.runtimeClient != null || settings.shareMemoryWithCloud
+        val earlier = conversationContext(conversation, localOrSharedContext)
         var userText: String? = "${earlier}${contextNotes(task, profile)}Task: $task$handover\n\n${observe(a11y, profile)}"
         var outputs = emptyList<ToolOutput>()
         var nudges = 0
@@ -314,6 +315,19 @@ class PhoneAgent(
         private const val TAG = "PhoneAgent"
         private const val COMPACT_ELEMENTS = 80
         private const val COMPACT_SCREEN_CHARS = 4500
+
+        /** Recent conversation may contain personal details; remote models receive it only with explicit sharing permission. */
+        internal fun conversationContext(
+            conversation: List<Pair<String, String>>,
+            allowRemoteSharing: Boolean,
+        ): String {
+            if (!allowRemoteSharing || conversation.isEmpty()) return ""
+            return "Earlier in this conversation (oldest first):\\n" +
+                conversation.joinToString("\\n") { (asked, replied) -> "- The person asked: \"$asked\". You replied: \"$replied\"" } +
+                "\\nUse this to understand what the new request refers to. Don't redo earlier tasks. If the new request " +
+                "continues the earlier one (for example \"search for X\" or \"open the first video\" after an app was opened), " +
+                "carry on from the current screen in that app instead of starting over.\\n\\n"
+        }
 
         /**
          * The fixed system prompt. It never contains the date, notes or memories, so it is identical on every request
