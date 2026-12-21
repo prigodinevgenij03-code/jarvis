@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.core.database.sqlite.transaction
 import com.jarvis.assistant.TestCredentialKey
 import com.jarvis.assistant.SecureKeyStore
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -19,6 +20,11 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class MemoryStoreTest {
     private lateinit var store: MemoryStore
+
+    @After
+    fun tearDown() {
+        SecureKeyStore.setKeyProviderForTests(null)
+    }
 
     @Before
     fun setUp() {
