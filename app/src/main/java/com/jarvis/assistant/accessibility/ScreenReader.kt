@@ -6,6 +6,7 @@ import android.os.Build
 import android.text.InputType
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import com.jarvis.assistant.memory.SensitiveFilter
 
 /** A numbered snapshot of what's on screen. Element ids are only valid until the next snapshot. */
 class ScreenSnapshot(
@@ -69,9 +70,10 @@ object ScreenReader {
         val bounds = Rect().also { node.getBoundsInScreen(it) }
         if (!Rect.intersects(bounds, screen)) return
 
-        val text = node.text?.toString()?.clean()
-        val desc = node.contentDescription?.toString()?.clean()
-        val hint = node.hintText?.toString()?.clean()
+        // Never send values from editable fields to the model. Their labels and hints remain available for navigation.
+        val text = redactValue(node.text, editable = node.isEditable)
+        val desc = redactValue(node.contentDescription, editable = node.isEditable)
+        val hint = redactValue(node.hintText, editable = false)
         val interesting = node.isClickable || node.isLongClickable || node.isEditable || node.isScrollable ||
             node.isCheckable || !text.isNullOrBlank() || !desc.isNullOrBlank()
 
@@ -107,6 +109,16 @@ object ScreenReader {
 
     private fun String.clean() = replace('\n', ' ').trim().let { if (it.length > MAX_TEXT) it.take(MAX_TEXT) + "…" else it }
 
+    /** Redacts private-looking values before the snapshot is sent to any model. */
+    internal fun redactValue(value: CharSequence?, editable: Boolean): String? {
+        val text = value?.toString()?.clean()?.takeIf { it.isNotBlank() } ?: return null
+        return when {
+            editable -> "[field contents hidden]"
+            SensitiveFilter.isSensitiveInput(text) -> "[private text hidden]"
+            else -> text
+        }
+    }
+
     private fun sensitive(node: AccessibilityNodeInfo): Boolean {
         val type = node.inputType
         val variation = type and InputType.TYPE_MASK_VARIATION
@@ -131,7 +143,10 @@ object ScreenReader {
         while (pending.isNotEmpty() && visited < MAX_INSPECTED) {
             val node = pending.removeLast()
             visited++
-            if (sensitive(node)) return true
+            if (sensitive(node) ||
+                listOf(node.text, node.contentDescription, node.hintText).any { value ->
+                    value?.toString()?.let(SensitiveFilter::isSensitiveInput) == true
+                }) return true
             for (i in 0 until node.childCount) node.getChild(i)?.let(pending::add)
         }
         return false
