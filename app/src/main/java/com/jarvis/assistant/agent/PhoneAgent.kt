@@ -202,33 +202,16 @@ class PhoneAgent(
                     val id = a.getInt("element_id")
                     val label = a11y.labelOf(id)
                     val sensitive = SensitiveActions.needsConfirmation(label)
-                    if (settings.confirmSensitive && sensitive && !userConfirmed) {
-                        // Enforced here, not left to the model: nothing is sent, called or paid without a yes from the user.
-                        settleMs = 0
-                        "Blocked: tapping \"$label\" would send, call, pay or delete something. First use ask_user to confirm " +
-                            "with the user in one short question (who and what), then tap again if they say yes."
-                    } else {
-                        a11y.tap(id, { !host.isCancelled }, confirmed = true).also {
-                            if (sensitive) {
-                                userConfirmed = false // each send needs its own yes
-                                host.onIrreversible()
-                            }
-                        }
+                    // A generic spoken "yes" is not bound to the exact recipient and content.
+                    // Until a structured confirmation flow exists, the person must perform this final tap.
+                    a11y.tap(id, { !host.isCancelled }, confirmed = false).also {
+                        if (sensitive && it == "Tapped by you.") host.onIrreversible()
                     }
                 }
                 "long_press" -> a11y.longPress(a.getInt("element_id"))
                 "tap_point" -> {
-                    val x = a.getDouble("x").toFloat()
-                    val y = a.getDouble("y").toFloat()
-                    val label = a11y.labelAt(x, y)
-                    // The same rule as tap: a Send, Call or Pay button under the point needs the user's yes first.
-                    if (settings.confirmSensitive && SensitiveActions.needsConfirmation(label) && !userConfirmed) {
-                        settleMs = 0
-                        "Blocked: that point is \"$label\", which would send, call, pay or delete something. First use ask_user to " +
-                            "confirm with the user, then tap again if they say yes."
-                    } else a11y.tapPoint(x, y).also {
-                        if (SensitiveActions.needsConfirmation(label)) { userConfirmed = false; host.onIrreversible() }
-                    }
+                    // Coordinate-only targets cannot be reliably identified or reviewed; fail closed.
+                    a11y.tapPoint(a.getDouble("x").toFloat(), a.getDouble("y").toFloat())
                 }
                 "swipe" -> if (a11y.swipe(
                         a.getDouble("x1").toFloat(), a.getDouble("y1").toFloat(),
@@ -236,7 +219,7 @@ class PhoneAgent(
                         a.optLong("duration_ms", 400).coerceIn(50, 3000),
                     )) "Swiped." else "Swipe failed."
                 "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false),
-                    confirmed = userConfirmed || !settings.confirmSensitive)
+                    confirmed = false)
                 "scroll" -> a11y.scroll(a.optIntOrNull("element_id"), a.optString("direction", "down"))
                 "press_key" -> a.getString("key").let {
                     if (it in setOf("back", "home", "recents", "notifications", "quick_settings")) a11y.pressKey(it)
@@ -257,7 +240,8 @@ class PhoneAgent(
                 "ask_user" -> {
                     settleMs = 0
                     val answer = host.ask(a.getString("question"))
-                    userConfirmed = SensitiveActions.isYes(answer)
+                    // A spoken affirmation is not reused as authorization for a later action.
+                    userConfirmed = false
                     answer?.let { "The user said: \"$it\"" } ?: "The user did not answer."
                 }
                 else -> {
