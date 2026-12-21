@@ -27,7 +27,7 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
     private var speakingWithSystem = false
     private var speakingWithKokoro = false
     val playbackFailed get() = (speakingWithSystem && system.playbackFailed) || (speakingWithKokoro && Kokoro.lastError != null)
-    val canSpeakOffline get() = kokoroReady
+    val canSpeakOffline get() = kokoroReady || settings.speechLanguage == "ru"
     private var usedCloud = false
     private var configurationError: String? = null
     /** Whether the current speech can report its loudness (everything except Android's voice). */
