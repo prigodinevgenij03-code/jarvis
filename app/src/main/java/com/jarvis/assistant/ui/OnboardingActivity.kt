@@ -45,6 +45,8 @@ class OnboardingActivity : AppCompatActivity() {
         step = savedInstanceState?.getString("step")?.let { Step.valueOf(it) } ?: Step.WELCOME
         ui.primaryButton.setOnClickListener { primaryAction() }
         ui.skipButton.setOnClickListener { next() }
+        ui.primaryButton.applyGlassPressFeedback()
+        ui.skipButton.applyGlassPressFeedback()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -172,6 +174,7 @@ class OnboardingActivity : AppCompatActivity() {
             isAllCaps = false
             setTextColor(color(R.color.accent))
             setOnClickListener { onClick() }
+            applyGlassPressFeedback()
         })
     }
 
