@@ -45,6 +45,13 @@ class RoutePolicyTest {
         assertEquals("groq", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.AGENT, "send a message"))[0])
     }
 
+    @Test fun autoRoutesRussianWeatherInflectionsToCloud() {
+        for (phrase in listOf("Что с погодой?", "Нужен прогноз погоды", "Расскажи о погоде")) {
+            assertFalse("Should use cloud for current weather: $phrase", RoutePolicy.preferLocalForChat(phrase))
+            assertEquals("groq", ids(RoutePolicy.order(all, AiMode.AUTO, true, TaskKind.CHAT, phrase))[0])
+        }
+    }
+
     @Test fun autoSendsHardCurrentOrHindiChatToCloud() {
         assertFalse(RoutePolicy.preferLocalForChat("explain how photosynthesis works"))
         assertFalse(RoutePolicy.preferLocalForChat("what is the weather today"))
