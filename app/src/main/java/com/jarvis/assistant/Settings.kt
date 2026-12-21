@@ -132,8 +132,15 @@ class Settings(context: Context) {
 
     /** The user's own app tips, one per line as "App name: tip". See [com.jarvis.assistant.agent.AppTips]. */
     var appTips: String
-        get() = prefs.getString("app_tips", "")!!
-        set(v) = prefs.edit().putString("app_tips", v).apply()
+        get() {
+            val stored = prefs.getString("app_tips", "") ?: ""
+            val value = runCatching { SecureKeyStore.decrypt(prefsContext, stored) }.getOrDefault("")
+            if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("app_tips", SecureKeyStore.encrypt(prefsContext, value)).commit()
+            }
+            return value
+        }
+        set(v) = prefs.edit().putString("app_tips", SecureKeyStore.encrypt(prefsContext, v)).apply()
 
     /** Show the task island at the top of the screen while Jarvis works. */
     var showIsland: Boolean
