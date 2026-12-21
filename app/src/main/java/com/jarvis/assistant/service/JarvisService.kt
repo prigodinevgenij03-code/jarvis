@@ -285,6 +285,59 @@ class JarvisService : Service() {
         }
     }
 
+    /** Translate common built-in fast-action replies; model-generated Russian replies pass through unchanged. */
+    private fun localizeSpeech(text: String): String {
+        if (settings.speechLanguage != "ru") return text
+        val exact = mapOf(
+            "Yes?" to "Да?",
+            "Okay, I stopped." to "Хорошо, остановил.",
+            "Sorry, I didn't catch that." to "Не расслышал команду.",
+            "One moment." to "Одну минуту.",
+            "Let me check." to "Сейчас проверю.",
+            "Working on it." to "Выполняю.",
+            "Give me a second." to "Секунду.",
+            "Going back." to "Возвращаюсь назад.",
+            "Home." to "На главный экран.",
+            "Recent apps." to "Последние приложения.",
+            "Notifications." to "Уведомления.",
+            "Quick settings." to "Быстрые настройки.",
+            "Flashlight on." to "Фонарик включён.",
+            "Flashlight off." to "Фонарик выключен.",
+            "Muted." to "Звук выключен.",
+            "Paused." to "На паузе.",
+            "Playing." to "Воспроизведение запущено.",
+            "Next track." to "Следующий трек.",
+            "Previous track." to "Предыдущий трек.",
+            "Opening the camera." to "Открываю камеру.",
+            "Taking a screenshot." to "Делаю снимок экрана.",
+            "Locking the screen." to "Блокирую экран.",
+            "Task stopped." to "Задача остановлена.",
+            "Android didn't allow that." to "Android не разрешил выполнить действие.",
+            "Typed it." to "Текст введён.",
+            "Automatic mode. I'll pick the local or cloud model for each request." to "Автоматический режим. Я буду выбирать локальную или облачную модель для каждой команды.",
+            "Online mode. I'll prefer your cloud models." to "Онлайн-режим. Буду использовать облачные модели.",
+            "Offline mode. Only the local model will answer." to "Офлайн-режим. Ответы обрабатываются локальной моделью."
+        )
+        exact[text]?.let { return it }
+        fun withoutPeriod(value: String) = value.removeSuffix(".")
+        return when {
+            text.startsWith("Opened ") && text.endsWith(".") -> "Открыл " + withoutPeriod(text.removePrefix("Opened ")) + "."
+            text.startsWith("Opening ") && text.endsWith("…") -> "Открываю " + withoutPeriod(text.removePrefix("Opening ")) + "."
+            text.startsWith("Calling ") && text.endsWith(".") -> "Звоню: " + withoutPeriod(text.removePrefix("Calling ")) + "."
+            text.startsWith("It's ") && text.endsWith(".") -> "Сейчас " + withoutPeriod(text.removePrefix("It's ")) + "."
+            text.startsWith("Today is ") && text.endsWith(".") -> "Сегодня " + withoutPeriod(text.removePrefix("Today is ")) + "."
+            text.startsWith("Volume is ") && text.endsWith(" percent.") ->
+                "Громкость — " + text.removePrefix("Volume is ").removeSuffix(" percent.") + " процентов."
+            text.startsWith("Searching Google for ") && text.endsWith(".") ->
+                "Ищу в Google: " + withoutPeriod(text.removePrefix("Searching Google for ")) + "."
+            text.startsWith("Searching YouTube for ") && text.endsWith(".") ->
+                "Ищу на YouTube: " + withoutPeriod(text.removePrefix("Searching YouTube for ")) + "."
+            text.startsWith("Battery is at ") && text.endsWith(".") ->
+                "Уровень заряда батареи: " + text.removePrefix("Battery is at ").replace(" percent and charging", " процентов, телефон заряжается").replace(" percent", " процентов").removeSuffix(".") + "."
+            else -> text
+        }
+    }
+
     private fun onMicProblem(problem: String) {
         if (destroyed || state != State.IDLE) return
         when (problem) {
@@ -344,16 +397,17 @@ class JarvisService : Service() {
      */
     private fun say(text: String, interruptible: Boolean = false, public: Boolean = false, then: () -> Unit = {}) {
         if (locked && !public && text != UNLOCK_PROMPT) { main.post(then); return }
+        val spoken = localizeSpeech(text)
         val id = ++speechId
         val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening
-        if (bargeIn) voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) } else voice.muted = true
+        if (bargeIn) voice.listenWhileSpeaking(spoken) { stop -> onBargeIn(stop) } else voice.muted = true
         afterSpeech = {
             voice.stopListeningWhileSpeaking()
             // After muted speech, let the speaker's echo die away before listening again.
             main.postDelayed({ voice.muted = false; then() }, if (bargeIn) 0L else 150L)
         }
-        island { it.speaking(text) { speaker.level() } }
-        speaker.speak(text) {
+        island { it.speaking(spoken) { speaker.level() } }
+        speaker.speak(spoken) {
             if (speaker.playbackFailed && settings.speechLanguage == "ru") {
                 update(getString(R.string.voice_system_problem))
             }
@@ -465,7 +519,8 @@ class JarvisService : Service() {
     }
 
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
-    private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
+    private fun wakePrompt(): String = greeting.takeGreeting(settings.speechLanguage)
+        ?: if (settings.speechLanguage == "ru") "Да?" else "Yes?"
 
     /** English can use the offline recognizer; Hindi and Russian use Android's online recognizer. */
     private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
@@ -975,7 +1030,7 @@ class JarvisService : Service() {
         cancelAck()
         val r = Runnable {
             pendingAck = null
-            if (!destroyed && !isStale(id) && state == State.WORKING) say(acks.next())
+            if (!destroyed && !isStale(id) && state == State.WORKING) say(acks.next(settings.speechLanguage))
         }
         pendingAck = r
         main.postDelayed(r, ACK_DELAY_MS)
@@ -1018,7 +1073,7 @@ class JarvisService : Service() {
         streamerFor = null
         val streamed = streamer != null && streamer.spoken > 0
         // A streamed answer was already spoken piece by piece, so the greeting and notes are kept for the next reply.
-        val prefix = if (streamed) null else greeting.takePrefix()
+        val prefix = if (streamed) null else greeting.takePrefix(settings.speechLanguage)
         val note = if (streamed) null else pendingNote.also { pendingNote = null }
         val result = AgentResult(result0.success, listOfNotNull(prefix, note, result0.summary).joinToString(" "))
         lastResult = result.summary.takeUnless { locked }
