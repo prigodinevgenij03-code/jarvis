@@ -30,21 +30,25 @@ object WakeModel {
     const val ENCODER = "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     const val DECODER = "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
     const val JOINER = "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"
-    val KEEP_FILES = setOf(ENCODER, DECODER, JOINER, "tokens.txt")
+    val KEEP_FILES = setOf(ENCODER, DECODER, JOINER, "tokens.txt", ModelDownloader.VERIFIED_MARKER)
     /** BPE tokens from the model's bpe.model, with per-keyword boost (:) and threshold (#). Tuned: 18/18 hits, 0/60 false alarms. */
     const val KEYWORDS = "▁HE Y ▁JA R VI S :2.0 #0.1 @HEY_JARVIS\n▁JA R VI S :2.0 #0.15 @JARVIS\n"
     /** Listened for while Jarvis speaks: "stop" cuts it off even when the words are drowned by its own voice. */
     const val STOP_KEYWORD = "▁ST O P :2.0 #0.15 @STOP"
     fun dir(context: Context) = File(context.filesDir, "kws")
-    fun isInstalled(context: Context) = KEEP_FILES.all { File(dir(context), it).exists() }
+    fun isInstalled(context: Context) = ModelDownloader.isVerified(
+        dir(context), KEEP_FILES - ModelDownloader.VERIFIED_MARKER, ModelDownloader.WAKE_SHA256,
+    )
 }
 
 /** Offline English speech recognition for commands (Kroko streaming zipformer, ~70 MB). */
 object SpeechModel {
     const val URL = "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2"
-    val KEEP_FILES = setOf("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt")
+    val KEEP_FILES = setOf("encoder.onnx", "decoder.onnx", "joiner.onnx", "tokens.txt", ModelDownloader.VERIFIED_MARKER)
     fun dir(context: Context) = File(context.filesDir, "asr")
-    fun isInstalled(context: Context) = KEEP_FILES.all { File(dir(context), it).exists() }
+    fun isInstalled(context: Context) = ModelDownloader.isVerified(
+        dir(context), KEEP_FILES - ModelDownloader.VERIFIED_MARKER, ModelDownloader.SPEECH_SHA256,
+    )
 }
 
 /**
