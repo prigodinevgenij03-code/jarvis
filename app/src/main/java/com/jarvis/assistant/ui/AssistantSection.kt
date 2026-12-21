@@ -60,6 +60,11 @@ object AssistantSection {
             isChecked = settings.shareMemoryWithCloud
             setOnCheckedChangeListener { _, checked -> settings.shareMemoryWithCloud = checked }
         }
+
+        view.findViewById<MaterialSwitch>(R.id.googleSpeechSwitch).apply {
+            isChecked = settings.allowGoogleSpeechRecognition
+            setOnCheckedChangeListener { _, checked -> settings.allowGoogleSpeechRecognition = checked }
+        }
         view.findViewById<MaterialSwitch>(R.id.autoStartSwitch).apply {
             isChecked = settings.localServerAutoStart
             setOnCheckedChangeListener { _, checked -> settings.localServerAutoStart = checked }
