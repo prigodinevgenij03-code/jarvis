@@ -16,7 +16,7 @@ for name in [*ARCH, "universal"]:
         if packaged != expected:
             sys.exit(f"{apk}: expected {expected}, found {packaged}")
         for abi in expected:
-            required = ["libllama_server.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
+            required = ["libllama_server.so", "libsherpa-onnx-jni.so", "libsherpa-onnx-c-api.so", "libsherpa-onnx-cxx-api.so", "libonnxruntime.so"]
             for library in required:
                 with package.open(f"lib/{abi}/{library}") as binary:
                     header = binary.read(20)
