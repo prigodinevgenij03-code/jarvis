@@ -44,6 +44,18 @@ class AppFlowTest {
     }
 
     @Test
+    fun wakePromptUsesTheSelectedLanguage() {
+        assertEquals("Hey Jarvis", settings.wakePromptPhrase)
+        settings.speechLanguage = "ru"
+        assertEquals("Джарвис", settings.wakePromptPhrase)
+        settings.customWakePhrase = "Hey Computer"
+        assertEquals("Hey Computer", settings.wakePromptPhrase)
+        settings.customWakePhrase = ""
+        settings.speechLanguage = "en"
+        assertEquals("Hey Jarvis", settings.wakePromptPhrase)
+    }
+
+    @Test
     fun firstLaunchOpensWalkthrough() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).create().get()
         assertEquals(OnboardingActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
