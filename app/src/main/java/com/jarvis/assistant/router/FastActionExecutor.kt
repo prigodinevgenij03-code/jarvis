@@ -544,42 +544,42 @@ class FastActionExecutor(
     private fun setMode(mode: AiMode): Result {
         settings.aiMode = mode
         val msg = when (mode) {
-            AiMode.AUTO -> "Automatic mode. I'll pick the local or cloud model for each request."
-            AiMode.ONLINE -> "Online mode. I'll prefer your cloud models."
-            AiMode.OFFLINE -> "Offline mode. Only the local model will answer."
+            AiMode.AUTO -> "Автоматический режим. Для каждого запроса я сам выберу локальную или облачную модель."
+            AiMode.ONLINE -> "Онлайн-режим. В первую очередь будут использоваться облачные модели."
+            AiMode.OFFLINE -> "Автономный режим. Отвечать будет только локальная модель."
         }
         return Result(true, true, msg)
     }
 
     private fun runtimeControl(action: RuntimeAction): Result {
         val rt = EmbeddedRuntime.get(app)
-        if (!rt.isSupported()) return Result(true, false, "This build doesn't include the on-device model runtime.")
+        if (!rt.isSupported()) return Result(true, false, "В этой сборке нет встроенного движка локальной модели.")
         val s = rt.status
         return when (action) {
             RuntimeAction.DOWNLOAD -> when {
                 rt.hasModel() -> Result(true, true, "Локальная модель уже установлена.")
-                s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> Result(true, true, "It's already downloading${if (s.percent >= 0) ", ${s.percent} percent done" else ""}.")
+                s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> Result(true, true, "Модель уже скачивается${if (s.percent >= 0) ", готово ${s.percent}%" else ""}.")
                 else -> {
                     val allowMobileData = settings.downloadModelOnMobile
                     rt.startDownloadIfNeeded(allowMobileData = allowMobileData)
                     when {
                         !Connectivity.isOnline(app) ->
-                            Result(true, false, "I haven't started the download. Connect to the internet and ask me again.")
+                            Result(true, false, "Не удалось начать загрузку. Подключитесь к интернету и повторите команду.")
                         Connectivity.isMetered(app) && !allowMobileData ->
-                            Result(true, false, "I haven't started the 1 GB download because mobile-data downloads are disabled. Connect to Wi-Fi or enable mobile downloads in Settings.")
+                            Result(true, false, "Не начал загрузку модели размером около 1 ГБ: загрузка через мобильную сеть отключена. Подключитесь к Wi-Fi или разрешите загрузку через мобильную сеть в настройках.")
                         else ->
-                            Result(true, true, "Starting the download of the on-device model, about 1 gigabyte. I'll tell you when it's ready.")
+                            Result(true, true, "Начинаю загрузку локальной модели размером около 1 ГБ. Сообщу, когда она будет готова.")
                     }
                 }
             }
             RuntimeAction.STATUS -> Result(true, true, when (s.phase) {
-                EmbeddedRuntime.Phase.RUNNING -> "The on-device model is running."
-                EmbeddedRuntime.Phase.STARTING -> "The on-device model is starting."
-                EmbeddedRuntime.Phase.DOWNLOADING -> "The on-device model is downloading${if (s.percent >= 0) ", ${s.percent} percent" else ""}."
-                EmbeddedRuntime.Phase.NO_MODEL -> "The on-device model isn't downloaded yet. Say download the offline model."
-                EmbeddedRuntime.Phase.FAILED -> "The on-device model has a problem. ${s.detail}"
-                EmbeddedRuntime.Phase.STOPPED -> "The on-device model is installed and will start when needed."
-                EmbeddedRuntime.Phase.NO_BINARY -> "This build doesn't include the on-device model runtime."
+                EmbeddedRuntime.Phase.RUNNING -> "Локальная модель работает."
+                EmbeddedRuntime.Phase.STARTING -> "Запускаю локальную модель."
+                EmbeddedRuntime.Phase.DOWNLOADING -> "Скачиваю локальную модель${if (s.percent >= 0) ": ${s.percent}%" else ""}."
+                EmbeddedRuntime.Phase.NO_MODEL -> "Локальная модель ещё не скачана. Скажите: «Скачай локальную модель»."
+                EmbeddedRuntime.Phase.FAILED -> "Проблема с локальной моделью. ${s.detail}"
+                EmbeddedRuntime.Phase.STOPPED -> "Локальная модель установлена и запустится при необходимости."
+                EmbeddedRuntime.Phase.NO_BINARY -> "В этой сборке нет встроенного движка локальной модели."
             })
         }
     }
@@ -597,32 +597,32 @@ class FastActionExecutor(
 
     /** Carries out a memory request. Only called for sentences the user spoke. */
     fun handleMemory(intent: MemoryIntent): Result {
-        val store = memory() ?: return Result(true, false, "My memory isn't available right now.")
+        val store = memory() ?: return Result(true, false, "Память сейчас недоступна.")
         return when (intent) {
             is MemoryIntent.TeachApp -> teach(store, intent)
             is MemoryIntent.TeachPhrase -> {
                 if (SensitiveFilter.isSensitiveScreenText(intent.phrase) || SensitiveFilter.isSensitiveScreenText(intent.meaning)) Result(true, false, SensitiveFilter.REFUSAL)
                 else {
                     store.addPhraseCorrection(intent.phrase, intent.meaning)
-                    Result(true, true, "Got it. When I hear \"${intent.phrase}\", I'll understand \"${intent.meaning}\".")
+                    Result(true, true, "Запомнил. Когда услышу «${intent.phrase}», буду понимать «${intent.meaning}».")
                 }
             }
             is MemoryIntent.Remember -> {
                 if (SensitiveFilter.isSensitiveScreenText(intent.text)) return Result(true, false, SensitiveFilter.REFUSAL)
                 val id = store.addFact(intent.text, intent.style)
-                if (id >= 0) Result(true, true, if (intent.style) "Okay, I'll keep that in mind." else "Okay, I'll remember that.")
-                else Result(true, false, "I couldn't save that.")
+                if (id >= 0) Result(true, true, if (intent.style) "Хорошо, учту это." else "Хорошо, запомню.")
+                else Result(true, false, "Не удалось сохранить запись.")
             }
             is MemoryIntent.Forget -> {
                 val n = store.forget(intent.what)
-                if (n > 0) Result(true, true, "Okay, I forgot $n ${if (n == 1) "thing" else "things"}.")
-                else Result(true, true, "I don't have anything saved about that.")
+                if (n > 0) Result(true, true, "Удалил $n ${pluralRu(n, "запись", "записи", "записей")} из памяти.")
+                else Result(true, true, "У меня нет сохранённых сведений об этом.")
             }
             MemoryIntent.ListAll -> {
                 val items = store.all()
-                if (items.isEmpty()) Result(true, true, "I haven't saved anything yet.")
-                else Result(true, true, "I remember ${items.size} ${if (items.size == 1) "thing" else "things"}. " +
-                    "The latest: ${items.take(3).joinToString("; ") { it.title }}. Open Memories in Jarvis to see or change them.")
+                if (items.isEmpty()) Result(true, true, "Пока я ничего не сохранил.")
+                else Result(true, true, "В памяти сохранено ${items.size} ${pluralRu(items.size, "запись", "записи", "записей")}. " +
+                    "Последние записи: ${items.take(3).joinToString("; ") { it.title }}. Откройте раздел «Память» в Джарвисе, чтобы посмотреть или изменить их.")
             }
         }
     }
@@ -636,17 +636,17 @@ class FastActionExecutor(
         val entry = target.app
         if (entry == null) {
             return if (target.ambiguous.isNotEmpty()) {
-                Result(true, false, "${t.target} matches ${target.ambiguous.joinToString(" and ") { it.label }}. Please say the full app name.")
+                Result(true, false, "Запрос «${t.target}» подходит к нескольким приложениям: ${target.ambiguous.joinToString(" и ") { it.label }}. Назовите приложение полностью.")
             } else {
-                Result(true, false, "I couldn't find an app called ${t.target}, so I didn't save that.")
+                Result(true, false, "Не нашёл приложение «${t.target}», поэтому не сохранил эту команду.")
             }
         }
         val already = AppMatcher.match(t.phrase, apps) { runCatching { store.appAlias(it) }.getOrNull() }.app
         if (already?.packageName == entry.packageName) {
-            return Result(true, true, "I already understand \"${t.phrase}\" as ${entry.label}.")
+            return Result(true, true, "Я уже понимаю «${t.phrase}» как «${entry.label}».")
         }
         store.addAlias(t.phrase, entry.packageName, entry.label)
-        return Result(true, true, "Got it. When you say \"${t.phrase}\", I'll open ${entry.label}.")
+        return Result(true, true, "Запомнил. Когда вы скажете «${t.phrase}», я открою «${entry.label}».")
     }
 
     /** Saves "[phrase] -> [entry]" after the user repeated a failed command with the right name. */
