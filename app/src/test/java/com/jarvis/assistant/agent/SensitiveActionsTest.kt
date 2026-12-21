@@ -25,8 +25,13 @@ class SensitiveActionsTest {
         assertFalse("ordinary text controls remain automatable", SensitiveActions.needsManualReview(listOf("Open app"), false))
         for (label in listOf(
             "Отправить", "Отправить сообщение", "Позвонить", "Оплатить", "Подтвердить перевод",
-            "Перевести деньги", "Купить", "Заказать", "Удалить", "Разрешить", "Отключить защиту", "Далее", "Продолжить", "Готово", "Сохранить",
+            "Перевести деньги", "Купить", "Заказать", "Удалить", "Разрешить", "Отключить защиту",
+            "Далее", "Продолжить", "Готово", "Сохранить", "Войти", "Зарегистрироваться",
+            "Подключить", "Согласен", "Загрузить",
         )) assertTrue("Russian action must require confirmation: $label", SensitiveActions.needsConfirmation(label))
+        for (label in listOf("Login", "Sign in", "Register", "Connect", "Save", "Upload", "Download", "Checkout", "Agree")) {
+            assertTrue("Authentication/data submission must require confirmation: $label", SensitiveActions.needsConfirmation(label))
+        }
         for (label in listOf("भेजें", "भुगतान", "हटाएं")) {
             assertTrue("Hindi action must require confirmation: $label", SensitiveActions.needsConfirmation(label))
         }
