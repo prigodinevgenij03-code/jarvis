@@ -106,7 +106,7 @@ class TaskBoard(private val now: () -> Long, private val keep: Int = 50) {
         val r = tasks.filter { it.running }
         if (r.isEmpty()) return "Сейчас нет выполняемых задач."
         return r.joinToString(" ") { t ->
-            val where = if (t.background) "в фоновом режиме" else "now"
+            val where = if (t.background) "в фоновом режиме" else "сейчас"
             "Выполняю задачу «${t.text.take(60)}» $where."
         }
     }
