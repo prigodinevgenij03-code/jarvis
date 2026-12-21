@@ -169,7 +169,7 @@ class GgufDownloader(
     private fun fetchRemote(): Remote {
         val c = open(url, "GET", 0L)
         return try {
-            val contentRange = Regex("""^bytes\\s+\\d+-\\d+/(\\d+)$""", RegexOption.IGNORE_CASE)
+            val contentRange = Regex("""^bytes\s+\d+-\d+/(\d+)$""", RegexOption.IGNORE_CASE)
                 .matchEntire(c.getHeaderField("Content-Range").orEmpty())
                 ?.groupValues?.get(1)?.toLongOrNull()
             val size = contentRange
