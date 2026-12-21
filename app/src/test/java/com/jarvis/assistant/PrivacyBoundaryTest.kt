@@ -135,6 +135,18 @@ class PrivacyBoundaryTest {
         assertFalse(SensitiveActions.isYes("okay but change the number first"))
     }
 
+    @Test fun recentConversationIsNotSharedWithRemoteModelsByDefault() {
+        val history = listOf(
+            "Open my bank app" to "Opened the bank app.",
+            "The verification code is 123456" to "I won't store that.",
+        )
+        assertEquals("", com.jarvis.assistant.agent.PhoneAgent.conversationContext(history, allowRemoteSharing = false))
+        val shared = com.jarvis.assistant.agent.PhoneAgent.conversationContext(history, allowRemoteSharing = true)
+        assertTrue(shared.contains("Open my bank app"))
+        assertTrue(shared.contains("123456"))
+        assertEquals("", com.jarvis.assistant.agent.PhoneAgent.conversationContext(emptyList(), allowRemoteSharing = true))
+    }
+
     @Test fun phoneAgentDoesNotExposeRawGestureToolsToCloudModels() {
         val names = com.jarvis.assistant.agent.PhoneAgent.toolSpecs(onPhone = false, screenshots = true).map { it.name }
         assertTrue("tap" in names)
