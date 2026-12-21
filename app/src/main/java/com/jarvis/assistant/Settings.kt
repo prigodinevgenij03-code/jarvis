@@ -225,9 +225,10 @@ class Settings(context: Context) {
         }
         val legacyPrimary = prefs.getString("provider", null)
         writeProfiles(migrated)
-        prefs.edit()
+        val cleanup = prefs.edit()
             .putString("primary", migrated.firstOrNull { it.providerId == legacyPrimary }?.id ?: migrated.firstOrNull()?.id)
-            .apply()
+        PROVIDERS.forEach { cleanup.remove("p.${it.id}.key") }
+        cleanup.commit()
     }
 
     // ---- Voice ----
@@ -252,9 +253,14 @@ class Settings(context: Context) {
 
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
+        val storedKey = prefs.getString("tts_${id}_key", "")!!
+        val voiceKey = SecureKeyStore.decrypt(prefsContext, storedKey)
+        if (voiceKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
+            prefs.edit().putString("tts_${id}_key", SecureKeyStore.encrypt(prefsContext, voiceKey)).commit()
+        }
         return CloudVoiceConfig(
             id = id,
-            apiKey = SecureKeyStore.decrypt(prefsContext, prefs.getString("tts_${id}_key", "")!!).ifEmpty {
+            apiKey = voiceKey.ifEmpty {
                 when (id) {
                     "openai" -> keyFromModels("openai")
                     "gemini" -> keyFromModels("gemini")
@@ -350,8 +356,15 @@ class Settings(context: Context) {
 
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
-        get() = prefs.getString("runtime_key", "") ?: ""
-        set(v) = prefs.edit().putString("runtime_key", v).apply()
+        get() {
+            val stored = prefs.getString("runtime_key", "") ?: ""
+            val value = SecureKeyStore.decrypt(prefsContext, stored)
+            if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("runtime_key", SecureKeyStore.encrypt(prefsContext, value)).commit()
+            }
+            return value
+        }
+        set(v) = prefs.edit().putString("runtime_key", SecureKeyStore.encrypt(prefsContext, v)).apply()
 
     /** Minutes without a request before the model is unloaded to free about 1 GB of memory. 0 = keep it loaded. */
     var runtimeKeepWarmMinutes: Int
