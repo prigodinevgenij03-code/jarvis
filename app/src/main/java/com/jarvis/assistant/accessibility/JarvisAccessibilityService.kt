@@ -134,7 +134,7 @@ class JarvisAccessibilityService : AccessibilityService() {
             windows.filterNot { window ->
                 window.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
             }
-        }.getOrElse { throw IllegalStateException("Could not inspect visible windows safely.") }
+        }.getOrElse { throw IllegalStateException("Не удалось безопасно проверить видимые окна.") }
         check(windowsToInspect.isNotEmpty()) { "Снимок экрана заблокирован: не удалось безопасно проверить содержимое дисплея." }
         val privateContentVisible = windowsToInspect.any { window ->
             runCatching {
@@ -305,8 +305,8 @@ class JarvisAccessibilityService : AccessibilityService() {
             "recents" -> GLOBAL_ACTION_RECENTS
             "notifications" -> GLOBAL_ACTION_NOTIFICATIONS
             "quick_settings" -> GLOBAL_ACTION_QUICK_SETTINGS
-            "screenshot" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) GLOBAL_ACTION_TAKE_SCREENSHOT else return "Screenshots by voice need Android 9 or newer."
-            "lock" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) GLOBAL_ACTION_LOCK_SCREEN else return "Locking by voice needs Android 9 or newer."
+            "screenshot" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) GLOBAL_ACTION_TAKE_SCREENSHOT else return "Голосовое создание снимков экрана доступно начиная с Android 9."
+            "lock" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) GLOBAL_ACTION_LOCK_SCREEN else return "Голосовая блокировка экрана доступна начиная с Android 9."
             else -> return "Неизвестная клавиша: '$key'."
         }
         return if (performGlobalAction(action)) "Команда выполнена: $key." else "Не удалось выполнить команду: $key."
