@@ -64,13 +64,17 @@ jobs:
           ./gradlew assembleDebug
           python3 scripts/check-apk-abis.py debug
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: jarvis-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug
+
+      # Publish the APK only after the native ABI checks, tests, and lint all pass.
+      - name: Upload verified debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: jarvis-verified-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload test and lint reports
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
