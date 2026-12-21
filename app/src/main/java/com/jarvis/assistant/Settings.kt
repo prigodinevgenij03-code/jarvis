@@ -212,7 +212,17 @@ class Settings(context: Context) {
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
     private fun migrateLegacyProvider() {
-        if (prefs.contains("profiles")) return
+        val existingProfiles = runCatching {
+            JSONArray(prefs.getString("profiles", "[]")).length()
+        }.getOrDefault(0)
+        if (existingProfiles > 0) {
+            // Previous releases could leave the old per-provider plaintext keys behind after
+            // creating the profiles array. The profile entries are now the source of truth.
+            val cleanup = prefs.edit()
+            PROVIDERS.forEach { cleanup.remove("p.${it.id}.key") }
+            cleanup.commit()
+            return
+        }
         val migrated = PROVIDERS.mapNotNull { p ->
             val key = prefs.getString("p.${p.id}.key", "")!!
             val model = prefs.getString("p.${p.id}.model", null)
