@@ -10,7 +10,7 @@ object FastCommandRouter {
     private const val MAX_WORDS = 12
 
     private val MODE = Regex("""^(?:go |switch to |switch |use |set |turn on )?(offline|online|auto|automatic)(?: mode)?(?: on| karo| kar do| kar de| chalu karo)?$""")
-    private val RU_MODE = Regex("""^(?:(?:переключи(?:сь)?|включи|установи)\\s+(?:на\\s+)?)?(автономный|оффлайн|офлайн|онлайн|автоматический|авто)(?:\\s+режим)?$""", RegexOption.IGNORE_CASE)
+    private val RU_MODE = Regex("""^(?:(?:переключи(?:сь)?|включи|установи)\s+(?:на\s+)?)?(автономный|оффлайн|офлайн|онлайн|автоматический|авто)(?:\s+режим)?$""", RegexOption.IGNORE_CASE)
     private val LANG_VERBS = setOf("speak", "listen", "talk", "understand", "reply", "bolo", "suno", "samjho",
         "говори", "слушай", "отвечай", "понимай")
     private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho|говори|слушай|отвечай|понимай)(?: to me| мне)?(?: in| me| mein| на)? )?(hindi|hinglish|english|russian|русский|русском|по-русски|по русски)(?: mode| режим| режиме)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""", RegexOption.IGNORE_CASE)
