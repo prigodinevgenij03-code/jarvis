@@ -255,4 +255,29 @@
     <string name="steps_load_failed">Не удалось загрузить сохранённые шаги.</string>
     <string name="no_steps">Для этой задачи шаги не сохранены.</string>
     <string name="step_of">Шаг %1$d из %2$d\n\n%3$s</string>
+
+    <string name="task_step_command_received">Команда получена.</string>
+    <string name="task_step_phone_control_started">Запущено управление телефоном через %1$s.</string>
+    <string name="task_step_answer_requested">Запрошен ответ у модели %1$s.</string>
+    <string name="task_step_answer_received">Ответ получен.</string>
+    <string name="task_step_model_failed">Не удалось получить ответ от модели.</string>
+    <string name="task_step_unknown_action">Модель запросила неизвестное действие.</string>
+    <string name="task_step_no_answer">Ответ не получен.</string>
+    <string name="task_step_user_answer_received">Получен ваш ответ.</string>
+    <string name="task_step_background">Задача перенесена в фоновый режим.</string>
+    <string name="task_step_youtube_search">Выполнен поиск на YouTube.</string>
+    <string name="task_step_youtube_opened">Открыт YouTube.</string>
+    <string name="task_step_video_found">Видео найдено в результатах поиска.</string>
+    <string name="task_step_video_tapped">Выбрано видео.</string>
+    <string name="task_step_tapped_by_user">Нажатие выполнено вами.</string>
+    <string name="task_step_tapped_field">Выбрано текстовое поле.</string>
+    <string name="task_step_focus_failed">Не удалось выбрать поле ввода.</string>
+    <string name="task_step_text_typed">Текст введён.</string>
+    <string name="task_step_waited">Ожидание завершено.</string>
+    <string name="task_step_swiped">Прокрутка выполнена.</string>
+    <string name="task_step_swipe_failed">Не удалось выполнить прокрутку.</string>
+    <string name="task_step_tap_failed">Не удалось нажать элемент.</string>
+    <string name="task_step_stopped">Задача остановлена.</string>
+    <string name="task_step_action_failed">Не удалось выполнить действие: %1$s.</string>
+    <string name="task_step_app_opened">Открыто приложение: %1$s.</string>
 </resources>
