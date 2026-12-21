@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.CloudVoiceConfig
 import com.jarvis.assistant.Settings
+import com.jarvis.assistant.TestCredentialKey
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -33,6 +34,7 @@ class CloudVoiceTest {
 
     @Before
     fun setUp() {
+        TestCredentialKey.install()
         ctx.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         server.start()
     }
