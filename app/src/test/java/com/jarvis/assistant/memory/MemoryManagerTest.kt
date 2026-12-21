@@ -2,6 +2,9 @@ package com.jarvis.assistant.memory
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.jarvis.assistant.SecureKeyStore
+import com.jarvis.assistant.TestCredentialKey
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -19,6 +22,7 @@ class MemoryManagerTest {
 
     @Before
     fun setup() {
+        TestCredentialKey.install()
         val context = ApplicationProvider.getApplicationContext<Context>()
         memory = MemoryManager.get(context)
         memory.clearAll()
@@ -53,5 +57,10 @@ class MemoryManagerTest {
         memory.saveCorrection("launch yt", "open YouTube")
         val action = memory.findCorrection("launch yt")
         assertEquals("open YouTube", action)
+    }
+
+    @After
+    fun tearDown() {
+        SecureKeyStore.setKeyProviderForTests(null)
     }
 }
