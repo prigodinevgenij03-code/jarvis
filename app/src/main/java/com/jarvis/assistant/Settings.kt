@@ -87,7 +87,8 @@ data class ProviderConfig(
 )
 
 class Settings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val prefsContext = context.applicationContext
+    private val prefs = prefsContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -160,7 +161,19 @@ class Settings(context: Context) {
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
         val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        var migrated = false
+        val result = (0 until arr.length()).map { index ->
+            val stored = arr.getJSONObject(index)
+            val rawKey = stored.optString("key")
+            val plainKey = SecureKeyStore.decrypt(prefsContext, rawKey)
+            if (rawKey.isNotEmpty() && !rawKey.startsWith("enc:v1:")) {
+                stored.put("key", SecureKeyStore.encrypt(prefsContext, plainKey))
+                migrated = true
+            }
+            ModelProfile.fromJson(JSONObject(stored.toString()).put("key", plainKey))
+        }
+        if (migrated) prefs.edit().putString("profiles", arr.toString()).commit()
+        return result
     }
 
     var primaryId: String?
@@ -189,8 +202,13 @@ class Settings(context: Context) {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>) =
-        prefs.edit().putString("profiles", JSONArray(list.map { it.toJson() }).toString()).apply()
+    private fun writeProfiles(list: List<ModelProfile>) {
+        val stored = JSONArray()
+        list.forEach { profile ->
+            stored.put(profile.toJson().put("key", SecureKeyStore.encrypt(prefsContext, profile.apiKey)))
+        }
+        prefs.edit().putString("profiles", stored.toString()).apply()
+    }
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
     private fun migrateLegacyProvider() {
@@ -206,8 +224,8 @@ class Settings(context: Context) {
             )
         }
         val legacyPrimary = prefs.getString("provider", null)
+        writeProfiles(migrated)
         prefs.edit()
-            .putString("profiles", JSONArray(migrated.map { it.toJson() }).toString())
             .putString("primary", migrated.firstOrNull { it.providerId == legacyPrimary }?.id ?: migrated.firstOrNull()?.id)
             .apply()
     }
@@ -236,7 +254,7 @@ class Settings(context: Context) {
         val preset = CLOUD_VOICES.first { it.id == id }
         return CloudVoiceConfig(
             id = id,
-            apiKey = prefs.getString("tts_${id}_key", "")!!.ifEmpty {
+            apiKey = SecureKeyStore.decrypt(prefsContext, prefs.getString("tts_${id}_key", "")!!).ifEmpty {
                 when (id) {
                     "openai" -> keyFromModels("openai")
                     "gemini" -> keyFromModels("gemini")
@@ -251,7 +269,7 @@ class Settings(context: Context) {
 
     fun saveCloudVoice(c: CloudVoiceConfig) {
         prefs.edit()
-            .putString("tts_${c.id}_key", c.apiKey.trim())
+            .putString("tts_${c.id}_key", SecureKeyStore.encrypt(prefsContext, c.apiKey.trim()))
             .putString("tts_${c.id}_model", c.model.trim())
             .putString("tts_${c.id}_voice", c.voice.trim())
             .putString("tts_${c.id}_url", c.baseUrl.trim().trimEnd('/'))
