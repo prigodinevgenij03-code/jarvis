@@ -113,6 +113,23 @@ class CrashSafetyTest {
     }
 
     @Test
+    fun crashReportsRedactCredentialsBeforeSharing() {
+        val raw = """
+            Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345
+            api_key=sk-abcdefghijklmnopqrstuvwxyz123456
+            x-goog-api-key: AIza123456789012345678901234567890
+            password: hunter2
+            harmless=visible
+        """.trimIndent()
+        val safe = CrashReporter.redact(raw)
+        assertFalse(safe.contains("abcdefghijklmnopqrstuvwxyz012345"))
+        assertFalse(safe.contains("sk-abcdefghijklmnopqrstuvwxyz123456"))
+        assertFalse(safe.contains("AIza123456789012345678901234567890"))
+        assertFalse(safe.contains("hunter2"))
+        assertTrue(safe.contains("harmless=visible"))
+    }
+
+    @Test
     fun wakeWordDownloadKeepsOnlySmallFiles() {
         val dir = WakeModel.dir(ctx)
         fakeInstall(dir, WakeModel.KEEP_FILES + listOf("encoder-epoch-12-avg-2-chunk-16-left-64.onnx", "bpe.model"))
