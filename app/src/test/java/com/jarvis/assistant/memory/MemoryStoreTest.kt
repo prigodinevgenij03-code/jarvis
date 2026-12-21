@@ -2,6 +2,7 @@ package com.jarvis.assistant.memory
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.jarvis.assistant.TestCredentialKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,6 +21,7 @@ class MemoryStoreTest {
     @Before
     fun setUp() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
+        TestCredentialKey.install()
         store = MemoryStore.get(ctx)
         store.clearAll()
     }
@@ -165,18 +167,61 @@ class MemoryStoreTest {
     }
 
     @Test
-    fun migratesTaskRowsThatPredateReplay() {
+    fun migratesPlaintextMemoryTablesToAuthenticatedCiphertext() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
         android.database.sqlite.SQLiteDatabase.create(null).use { db ->
-            db.execSQL("CREATE TABLE task(id INTEGER PRIMARY KEY, text TEXT NOT NULL, ok INTEGER NOT NULL, updated INTEGER NOT NULL)")
-            db.execSQL("INSERT INTO task VALUES (1, 'open maps', 1, 23)")
-            store.onUpgrade(db, 2, 3)
-            db.rawQuery("SELECT text, ok, for_context FROM task", null).use {
-                assertTrue(it.moveToFirst())
-                assertEquals("open maps", it.getString(0))
-                assertEquals(1, it.getInt(1))
-                assertEquals(1, it.getInt(2))
+            db.execSQL("CREATE TABLE alias(id INTEGER PRIMARY KEY, phrase TEXT NOT NULL UNIQUE, target TEXT NOT NULL, label TEXT NOT NULL, hits INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE fact(id INTEGER PRIMARY KEY, text TEXT NOT NULL, style INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE task(id INTEGER PRIMARY KEY, text TEXT NOT NULL, ok INTEGER NOT NULL, updated INTEGER NOT NULL, state TEXT, for_context INTEGER NOT NULL DEFAULT 1)")
+            db.execSQL("CREATE TABLE task_step(id INTEGER PRIMARY KEY, task_id INTEGER NOT NULL, label TEXT NOT NULL)")
+            db.execSQL("CREATE VIRTUAL TABLE fact_fts USING fts4(text)")
+            db.execSQL("INSERT INTO alias VALUES (1, 'yt', 'com.google.android.youtube', 'YouTube', 0, 1)")
+            db.execSQL("INSERT INTO fact VALUES (1, 'my private note', 0, 2)")
+            db.execSQL("INSERT INTO task VALUES (1, 'open maps', 1, 23, 'Completed', 1)")
+            db.execSQL("INSERT INTO task_step VALUES (1, 1, 'opened Maps')")
+            db.execSQL("INSERT INTO fact_fts(docid, text) VALUES (1, 'my private note')")
+
+            store.onUpgrade(db, 3, 4)
+
+            fun assertEncrypted(table: String, column: String, expected: String) {
+                db.rawQuery("SELECT $column FROM $table WHERE id = 1", null).use { cursor ->
+                    assertTrue(cursor.moveToFirst())
+                    val stored = cursor.getString(0)
+                    assertTrue("$table.$column must not be stored in plaintext", SecureKeyStore.isEncrypted(stored))
+                    assertEquals(expected, SecureKeyStore.decrypt(ctx, stored))
+                }
             }
-            db.rawQuery("SELECT * FROM task_step", null).use { assertEquals(0, it.count) }
+            assertEncrypted("alias", "phrase", "yt")
+            assertEncrypted("alias", "target", "com.google.android.youtube")
+            assertEncrypted("alias", "label", "YouTube")
+            assertEncrypted("fact", "text", "my private note")
+            assertEncrypted("task", "text", "open maps")
+            assertEncrypted("task_step", "label", "opened Maps")
+            db.rawQuery("SELECT name FROM sqlite_master WHERE name='fact_fts'", null).use { assertEquals(0, it.count) }
+        }
+    }
+
+    @Test
+    fun newlySavedMemoriesAndTaskHistoryAreEncryptedAtRest() {
+        store.addAlias("yt", "com.google.android.youtube", "YouTube")
+        store.addFact("my private note", false)
+        val task = store.startTask("open maps", true)!!
+        store.appendStep(task, "opened Maps")
+        store.readableDatabase.rawQuery("SELECT phrase FROM alias", null).use {
+            assertTrue(it.moveToFirst())
+            assertTrue(SecureKeyStore.isEncrypted(it.getString(0)))
+        }
+        store.readableDatabase.rawQuery("SELECT text FROM fact", null).use {
+            assertTrue(it.moveToFirst())
+            assertTrue(SecureKeyStore.isEncrypted(it.getString(0)))
+        }
+        store.readableDatabase.rawQuery("SELECT text FROM task", null).use {
+            assertTrue(it.moveToFirst())
+            assertTrue(SecureKeyStore.isEncrypted(it.getString(0)))
+        }
+        store.readableDatabase.rawQuery("SELECT label FROM task_step", null).use {
+            assertTrue(it.moveToFirst())
+            assertTrue(SecureKeyStore.isEncrypted(it.getString(0)))
         }
     }
 
