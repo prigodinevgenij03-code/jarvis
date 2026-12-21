@@ -560,14 +560,14 @@ class FastActionExecutor(
         return when (intent) {
             is MemoryIntent.TeachApp -> teach(store, intent)
             is MemoryIntent.TeachPhrase -> {
-                if (SensitiveFilter.isSensitive(intent.phrase) || SensitiveFilter.isSensitive(intent.meaning)) Result(true, false, SensitiveFilter.REFUSAL)
+                if (SensitiveFilter.isSensitiveScreenText(intent.phrase) || SensitiveFilter.isSensitiveScreenText(intent.meaning)) Result(true, false, SensitiveFilter.REFUSAL)
                 else {
                     store.addPhraseCorrection(intent.phrase, intent.meaning)
                     Result(true, true, "Got it. When I hear \"${intent.phrase}\", I'll understand \"${intent.meaning}\".")
                 }
             }
             is MemoryIntent.Remember -> {
-                if (SensitiveFilter.isSensitive(intent.text)) return Result(true, false, SensitiveFilter.REFUSAL)
+                if (SensitiveFilter.isSensitiveScreenText(intent.text)) return Result(true, false, SensitiveFilter.REFUSAL)
                 val id = store.addFact(intent.text, intent.style)
                 if (id >= 0) Result(true, true, if (intent.style) "Okay, I'll keep that in mind." else "Okay, I'll remember that.")
                 else Result(true, false, "I couldn't save that.")
@@ -587,6 +587,9 @@ class FastActionExecutor(
     }
 
     private fun teach(store: MemoryStore, t: MemoryIntent.TeachApp): Result {
+        if (SensitiveFilter.isSensitiveScreenText(t.phrase) || SensitiveFilter.isSensitiveScreenText(t.target)) {
+            return Result(true, false, SensitiveFilter.REFUSAL)
+        }
         val apps = installedApps()
         val target = AppMatcher.match(t.target, apps)
         val entry = target.app
