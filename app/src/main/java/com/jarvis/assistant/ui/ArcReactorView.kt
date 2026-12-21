@@ -137,24 +137,17 @@ class ArcReactorView @JvmOverloads constructor(
         offBodyPaint.style = Paint.Style.FILL
         offBodyPaint.alpha = 255
         offBodyPaint.color = when (mode) {
-            Mode.OFF -> 0xFF34334F.toInt()
-            Mode.IDLE -> 0xFF39345F.toInt()
-            Mode.LISTENING -> 0xFF174B70.toInt()
-            Mode.WORKING -> 0xFF533B78.toInt()
+            Mode.OFF -> 0x2434334F
+            Mode.IDLE -> 0x3039345F
+            Mode.LISTENING -> 0x30174B70
+            Mode.WORKING -> 0x30533B78
         }
+        offBodyPaint.alpha = 255
         canvas.drawCircle(cx, cy, core * 1.02f, offBodyPaint)
         canvas.drawCircle(cx, cy, core * 1.02f, spherePaint)
-        if (mode == Mode.OFF) {
-            // A restrained tint on top of the shader keeps the inactive glass visible on software renderers
-            // that fail to rasterize radial gradients, while retaining the shader's depth when supported.
-            offBodyPaint.shader = null
-            // Use an opaque fallback on software renderers; the radial shader can be transparent
-            // in Robolectric and on devices without the expected gradient implementation.
-            offBodyPaint.color = 0xFF34334F.toInt()
-            offBodyPaint.alpha = 255
-            offBodyPaint.style = Paint.Style.FILL
-            canvas.drawCircle(cx, cy, core * 0.96f, offBodyPaint)
-        }
+
+        // A transparent, volumetric particle shell replaces the opaque centre.
+        drawParticleGlobe(canvas, cx, cy, core, t, spin, light, accent)
 
         // A crisp outer edge gives the orb a glass-lens silhouette.
         rimPaint.color = light
@@ -197,6 +190,49 @@ class ArcReactorView @JvmOverloads constructor(
         if (animate && mode != Mode.OFF && isAttachedToWindow && visibility == VISIBLE) {
             postInvalidateOnAnimation()
         }
+    }
+
+    /** Fine translucent points form a slowly rotating glass globe, like a suspended particle field. */
+    private fun drawParticleGlobe(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        core: Float,
+        time: Float,
+        spin: Float,
+        light: Int,
+        accent: Int,
+    ) {
+        val yaw = Math.toRadians((spin * 0.72f).toDouble())
+        val pitch = 0.22f * sin(time * 0.55f)
+        val cyaw = kotlin.math.cos(yaw).toFloat()
+        val syaw = kotlin.math.sin(yaw).toFloat()
+        val cp = kotlin.math.cos(pitch).toFloat()
+        val sp = kotlin.math.sin(pitch).toFloat()
+        val radius = core * 0.91f
+        for (i in 0 until PARTICLE_COUNT) {
+            val offset = i * 3
+            val x = PARTICLE_POINTS[offset]
+            val y = PARTICLE_POINTS[offset + 1]
+            val z = PARTICLE_POINTS[offset + 2]
+            val tiltedY = y * cp - z * sp
+            val tiltedZ = y * sp + z * cp
+            val rotatedX = x * cyaw + tiltedZ * syaw
+            val depth = -x * syaw + tiltedZ * cyaw
+            val perspective = 0.92f + depth * 0.08f
+            val px = cx + rotatedX * radius * perspective
+            val py = cy + tiltedY * radius * perspective
+            val visibility = ((depth + 1f) * 0.5f).coerceIn(0f, 1f)
+            val alpha = (30f + visibility * 135f).toInt()
+            val dot = max(0.55f, core * (0.009f + visibility * 0.006f))
+            particlePaint.color = if (i % 9 == 0) accent else light
+            particlePaint.alpha = alpha
+            canvas.drawCircle(px, py, dot, particlePaint)
+        }
+        highlightPaint.shader = highlightShader
+        highlightPaint.alpha = 105
+        canvas.drawCircle(cx - core * 0.2f, cy - core * 0.28f, core * 0.62f, highlightPaint)
+        highlightPaint.alpha = 255
     }
 
     private fun drawOrbits(canvas: Canvas, cx: Float, cy: Float, core: Float, spin: Float, front: Boolean) {
@@ -249,7 +285,7 @@ class ArcReactorView @JvmOverloads constructor(
             cx - core * 0.34f,
             cy - core * 0.4f,
             core * 1.55f,
-            intArrayOf(light, main, deep, Color.BLACK),
+            intArrayOf(withAlpha(light, 48), withAlpha(main, 28), withAlpha(deep, 16), Color.TRANSPARENT),
             floatArrayOf(0f, 0.34f, 0.76f, 1f),
             Shader.TileMode.CLAMP,
         )
@@ -266,7 +302,7 @@ class ArcReactorView @JvmOverloads constructor(
         )
         highlightShader = RadialGradient(
             cx - core * 0.34f, cy - core * 0.42f, core * 0.78f,
-            intArrayOf(0x99FFFFFF.toInt(), 0x38FFFFFF, Color.TRANSPARENT),
+            intArrayOf(0x55FFFFFF, 0x22FFFFFF, Color.TRANSPARENT),
             floatArrayOf(0f, 0.42f, 1f),
             Shader.TileMode.CLAMP,
         )
@@ -284,6 +320,23 @@ class ArcReactorView @JvmOverloads constructor(
     private data class Palette(val light: Int, val main: Int, val deep: Int, val accent: Int)
 
     private companion object {
+        private const val PARTICLE_COUNT = 420
+        private val PARTICLE_POINTS = buildParticlePoints()
+
+        private fun buildParticlePoints(): FloatArray {
+            val points = FloatArray(PARTICLE_COUNT * 3)
+            val goldenAngle = Math.PI * (3.0 - kotlin.math.sqrt(5.0))
+            for (i in 0 until PARTICLE_COUNT) {
+                val y = 1.0 - (i.toDouble() / (PARTICLE_COUNT - 1)) * 2.0
+                val ring = kotlin.math.sqrt(1.0 - y * y)
+                val theta = goldenAngle * i
+                points[i * 3] = (kotlin.math.cos(theta) * ring).toFloat()
+                points[i * 3 + 1] = y.toFloat()
+                points[i * 3 + 2] = (kotlin.math.sin(theta) * ring).toFloat()
+            }
+            return points
+        }
+
         val OFF_PALETTE = Palette(0xFFC7C4DA.toInt(), 0xFF625F7D.toInt(), 0xFF242338.toInt(), 0xFF827EA8.toInt())
         val IDLE_PALETTE = Palette(0xFFF0EFFF.toInt(), 0xFFA9A3F4.toInt(), 0xFF39345F.toInt(), 0xFFAAA6FF.toInt())
         val LISTENING_PALETTE = Palette(0xFFEAFBFF.toInt(), 0xFF78CFF0.toInt(), 0xFF174B70.toInt(), 0xFF8BD8FF.toInt())
