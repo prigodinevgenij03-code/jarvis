@@ -83,7 +83,7 @@ object CrashReporter {
             Regex("""(?i)\b(?:sk-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,})\b"""),
             "[REDACTED]",
         )
-        safe = safe.replace(Regex("""(?i)(https?://)[^/@\s:]+:[^/@\s]+@"""), "$1[REDACTED]@")
+        safe = safe.replace(Regex("""(?i)(https?://)[^/@\s:]+:[^/@\s]+@"""), "\$1[REDACTED]@")
         safe = safe.replace(
             Regex("""(?i)([?&](?:key|api_key|token|access_token|password|secret)=)[^&\s]+"""),
             "\$1[REDACTED]",
