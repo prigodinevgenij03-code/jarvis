@@ -24,6 +24,15 @@ class SensitiveFilterTest {
         }
     }
 
+    @Test fun secretInputRequiresManualEntry() {
+        for (text in listOf("123456", " 4821 ", "my password is abc", "код из смс 123456", "1234 5678 9012")) {
+            assertTrue(text, SensitiveFilter.isSensitiveInput(text))
+        }
+        for (text in listOf("hello world", "meeting room 123", "hello123", "123")) {
+            assertFalse(text, SensitiveFilter.isSensitiveInput(text))
+        }
+    }
+
     @Test fun longNumbersAreRejected() {
         assertTrue(SensitiveFilter.isSensitive("1234 5678 9012"))
         assertFalse(SensitiveFilter.isSensitive("meeting room 123"))
