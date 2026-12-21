@@ -168,7 +168,7 @@ class JarvisService : Service() {
     }
 
     private fun endPrivateWork(keepConversation: Boolean = false) {
-        board.running().forEach { board.cancel(it.id); history.finish(it.id, "Отменено") }
+        board.running().forEach { board.cancel(it.id); history.finish(it.id, "Cancelled") }
         cancelForeground()
         dropStreamer()
         google.cancel()
@@ -657,7 +657,7 @@ class JarvisService : Service() {
         val wasPaused = pausedRoutine != null
         pausedRoutine = null
         val outcome = board.foreground()?.let { board.cancel(it.id) }
-        outcome?.let { history.finish(it.task.id, "Отменено") }
+        outcome?.let { history.finish(it.task.id, "Cancelled") }
         cancelled = true
         taskId++ // anything still working for the old foreground id is now stale
         activeSession?.cancel()
@@ -712,7 +712,7 @@ class JarvisService : Service() {
         val fg = board.foreground()
         val moved = fg != null && board.moveToBackground(fg.id)
         if (moved) {
-            history.step(fg.id, "Задача перенесена в фоновый режим.")
+            history.step(fg.id, "Moved to the background.")
             cancelAck()
         }
         interruptedWork = false
@@ -820,7 +820,7 @@ class JarvisService : Service() {
         val decision = Interrupt.forNewTask(type, board.foreground())
         decision.cancel?.let { replaced ->
             board.cancel(replaced.id)
-            history.finish(replaced.id, "Отменено")
+            history.finish(replaced.id, "Cancelled")
             activeSession?.cancel()
             activeSession = null
             cancelAck()
@@ -997,7 +997,7 @@ class JarvisService : Service() {
         val tracked = board.get(id)
         board.finish(id, result0.success, result0.summary)
         if (!result0.success && via == "model") history.step(id, result0.summary)
-        history.finish(id, if (result0.success) "Завершено" else "Не выполнено")
+        history.finish(id, if (result0.success) "Completed" else "Failed")
         when {
             // Finished while the user moved on: say so when Jarvis is free, without taking over the conversation.
             tracked?.background == true -> { announceBackground(tracked.text, result0); return }
