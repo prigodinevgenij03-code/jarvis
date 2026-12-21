@@ -136,7 +136,7 @@ object ScreenReader {
      * YouTube feed has well over a thousand views) used to be withheld too, which left phone control blind in them; now
      * only the first [MAX_INSPECTED] views are inspected, and password fields beyond them are still skipped by [walk].
      */
-    internal fun containsSensitiveContent(root: AccessibilityNodeInfo): Boolean {
+    internal fun containsSensitiveContent(root: AccessibilityNodeInfo, failClosedOnLimit: Boolean = false): Boolean {
         val pending = ArrayDeque<AccessibilityNodeInfo>()
         pending.add(root)
         var visited = 0
@@ -149,7 +149,8 @@ object ScreenReader {
                 }) return true
             for (i in 0 until node.childCount) node.getChild(i)?.let(pending::add)
         }
-        return false
+        // Screenshot inspection must be complete: if the tree is too large to inspect safely, do not capture it.
+        return failClosedOnLimit && pending.isNotEmpty()
     }
 
     private const val MAX_INSPECTED = 4000
