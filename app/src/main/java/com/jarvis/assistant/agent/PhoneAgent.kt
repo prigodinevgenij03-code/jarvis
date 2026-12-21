@@ -221,8 +221,8 @@ class PhoneAgent(
                 "type_text" -> a11y.typeText(a.optIntOrNull("element_id"), a.getString("text"), a.optBoolean("press_enter", false))
                 "scroll" -> a11y.scroll(a.optIntOrNull("element_id"), a.optString("direction", "down"))
                 "press_key" -> a.getString("key").let {
-                    if (it in setOf("back", "home", "recents", "notifications", "quick_settings")) a11y.pressKey(it)
-                    else "Only back, home, recents, notifications and quick_settings can be pressed."
+                    if (it in setOf("back", "home", "recents")) a11y.pressKey(it)
+                    else "Only back, home and recents can be pressed by the AI agent."
                 }
                 "open_app" -> { settleMs = 2500; a11y.openApp(a.getString("name")) }
                 "wait" -> { settleMs = (a.optDouble("seconds", 2.0) * 1000).toLong().coerceIn(0, 15000); "Waited." }
