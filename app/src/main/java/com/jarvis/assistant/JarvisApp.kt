@@ -12,5 +12,6 @@ class JarvisApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ru"))
+        CrashReporter.install(this)
     }
 }

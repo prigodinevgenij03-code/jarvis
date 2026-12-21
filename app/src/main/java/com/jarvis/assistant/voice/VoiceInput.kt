@@ -22,6 +22,7 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineToneCtcModelConfig
+import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 
 /** Offline wake-word detector. Its JARVIS keyword also hears "Привет, Джарвис". */

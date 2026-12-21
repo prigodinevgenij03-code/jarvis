@@ -36,7 +36,11 @@ data class CorrectionItem(
  */
 class MemoryManager(context: Context) {
 
-    private val appContext = context.applicationContext\n    private val helper = JarvisDatabaseHelper(appContext)\n\n    private fun encrypt(value: String) = SecureKeyStore.encrypt(appContext, value)\n    private fun decrypt(value: String) = if (!value.startsWith("enc:v1:")) value else runCatching { SecureKeyStore.decrypt(appContext, value) }.getOrDefault("")
+    private val appContext = context.applicationContext
+    private val helper = JarvisDatabaseHelper(appContext)
+
+    private fun encrypt(value: String) = SecureKeyStore.encrypt(appContext, value)
+    private fun decrypt(value: String) = if (!value.startsWith("enc:v1:")) value else runCatching { SecureKeyStore.decrypt(appContext, value) }.getOrDefault("")
 
     // In-memory cache for ultra-fast lookup (<1ms) on the voice execution path
     @Volatile private var cachedAliases = mutableMapOf<String, String>()

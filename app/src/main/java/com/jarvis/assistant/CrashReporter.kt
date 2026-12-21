@@ -5,8 +5,6 @@ import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -76,13 +74,3 @@ object CrashReporter {
     private fun fmt(t: Long) = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(t))
 }
 
-class JarvisApp : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        // First launch defaults to Russian; a later explicit app-language choice is preserved by AppCompat.
-        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
-            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("ru"))
-        }
-        CrashReporter.install(this)
-    }
-}

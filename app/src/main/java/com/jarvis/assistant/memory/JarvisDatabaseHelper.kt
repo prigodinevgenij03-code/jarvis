@@ -9,7 +9,9 @@ import android.database.sqlite.SQLiteOpenHelper
  * SQLite database helper for persistent JARVIS memory, user preferences,
  * app aliases, and learned command corrections.
  */
-class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {\n\n    private val appContext = context.applicationContext
+class JarvisDatabaseHelper(context: Context) : SQLiteOpenHelper(context.applicationContext, DATABASE_NAME, null, DATABASE_VERSION) {
+
+    private val appContext = context.applicationContext
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
