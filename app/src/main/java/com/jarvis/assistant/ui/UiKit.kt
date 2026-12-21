@@ -2,6 +2,10 @@ package com.jarvis.assistant.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
+import android.view.MotionEvent
 import android.view.View
 import androidx.core.content.ContextCompat
 import com.google.android.material.chip.Chip
@@ -31,3 +35,32 @@ val ChipGroup.selectedTag: String?
     get() = (0 until childCount).map { getChildAt(it) as Chip }.firstOrNull { it.isChecked }?.tag as? String
 
 fun Context.color(id: Int) = ContextCompat.getColor(this, id)
+
+
+/** Subtle iOS-like glass press: compress, soften the edge and spring back on release. */
+fun View.applyGlassPressFeedback() {
+    val restingElevation = elevation
+    setOnTouchListener { target, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                target.animate().cancel()
+                target.animate().scaleX(0.975f).scaleY(0.975f).alpha(0.94f)
+                    .setDuration(110).start()
+                target.elevation = restingElevation * 0.55f
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    target.setRenderEffect(RenderEffect.createBlurEffect(1.35f, 1.35f, Shader.TileMode.CLAMP))
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) target.setRenderEffect(null)
+                target.animate().cancel()
+                target.animate().scaleX(1f).scaleY(1f).alpha(1f)
+                    .setDuration(230)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(0.65f))
+                    .start()
+                target.elevation = restingElevation
+            }
+        }
+        false
+    }
+}
