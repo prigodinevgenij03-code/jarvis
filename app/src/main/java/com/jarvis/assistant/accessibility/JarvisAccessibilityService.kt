@@ -157,8 +157,8 @@ class JarvisAccessibilityService : AccessibilityService() {
     // ---- Actions ----
 
     /**
-     * Taps element [id]. A control that sends, calls, pays or deletes is only tapped when [confirmed] (the person said
-     * yes in this task, or turned off "Ask before calls and messages"); otherwise the person is asked to tap it themselves.
+     * Taps element [id]. Sensitive actions, unlabeled controls, switches and checkboxes always require the person
+     * to review the displayed control and perform the final tap physically. There is no caller-supplied bypass.
      */
     fun tap(id: Int, canAct: () -> Boolean): String {
         val node = element(id)
