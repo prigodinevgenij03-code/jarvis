@@ -32,6 +32,6 @@ for abi in ARCH:
                 header = binary.read(20)
             elf_class = header[4] if len(header) >= 20 else None
             machine = int.from_bytes(header[18:20], "little") if len(header) >= 20 else None
-            if header[:4] != b"\\x7fELF" or (elf_class, machine) != ARCH[abi]:
+            if header[:4] != b"\x7fELF" or (elf_class, machine) != ARCH[abi]:
                 sys.exit(f"{apk}: incorrect binary for {abi}/{library}")
     print(f"{apk.name}: {', '.join(sorted(packaged))}")
