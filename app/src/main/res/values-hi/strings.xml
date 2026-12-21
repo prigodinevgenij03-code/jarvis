@@ -255,4 +255,29 @@
     <string name="steps_load_failed">दर्ज कदम लोड नहीं हो सके।</string>
     <string name="no_steps">इस काम के लिए कोई कदम दर्ज नहीं हुआ।</string>
     <string name="step_of">कदम %1$d / %2$d\n\n%3$s</string>
+
+    <string name="task_step_command_received">कमांड मिल गया।</string>
+    <string name="task_step_phone_control_started">फोन नियंत्रण %1$s के साथ शुरू हुआ।</string>
+    <string name="task_step_answer_requested">%1$s से उत्तर माँगा गया।</string>
+    <string name="task_step_answer_received">उत्तर मिल गया।</string>
+    <string name="task_step_model_failed">मॉडल से उत्तर नहीं मिल सका।</string>
+    <string name="task_step_unknown_action">मॉडल ने अज्ञात कार्रवाई का अनुरोध किया।</string>
+    <string name="task_step_no_answer">कोई उत्तर नहीं मिला।</string>
+    <string name="task_step_user_answer_received">आपका उत्तर मिल गया।</string>
+    <string name="task_step_background">कार्य बैकग्राउंड में भेजा गया।</string>
+    <string name="task_step_youtube_search">YouTube पर खोज का अनुरोध किया गया।</string>
+    <string name="task_step_youtube_opened">YouTube खोला गया।</string>
+    <string name="task_step_video_found">खोज परिणामों में वीडियो मिला।</string>
+    <string name="task_step_video_tapped">वीडियो चुना गया।</string>
+    <string name="task_step_tapped_by_user">आपने टैप किया।</string>
+    <string name="task_step_tapped_field">टेक्स्ट फ़ील्ड चुना गया।</string>
+    <string name="task_step_focus_failed">फ़ील्ड चुनना संभव नहीं हुआ।</string>
+    <string name="task_step_text_typed">टेक्स्ट दर्ज किया गया।</string>
+    <string name="task_step_waited">प्रतीक्षा पूरी हुई।</string>
+    <string name="task_step_swiped">स्क्रॉल किया गया।</string>
+    <string name="task_step_swipe_failed">स्क्रॉल नहीं हो सका।</string>
+    <string name="task_step_tap_failed">आइटम पर टैप नहीं हो सका।</string>
+    <string name="task_step_stopped">कार्य रोक दिया गया।</string>
+    <string name="task_step_action_failed">%1$s चरण पूरा नहीं हो सका।</string>
+    <string name="task_step_app_opened">%1$s ऐप खोला गया।</string>
 </resources>
