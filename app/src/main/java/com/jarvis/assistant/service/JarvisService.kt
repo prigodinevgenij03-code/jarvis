@@ -300,7 +300,7 @@ class JarvisService : Service() {
         privacyPrefs.unregisterOnSharedPreferenceChangeListener(modeChanged)
         running = false
         phase = Phase.OFF
-        status = "Offline"
+        status = "Выключен"
         statusListener?.invoke(status)
         JarvisAccessibilityService.instance?.bubble?.refresh()
         cancelled = true
@@ -1283,14 +1283,14 @@ class JarvisService : Service() {
             private set
         @Volatile var phase = Phase.OFF
             private set
-        @Volatile var status = "Off"
+        @Volatile var status = "Выключен"
             private set
         @Volatile var lastTask: String? = null
             private set
         @Volatile var lastResult: String? = null
             private set
         @androidx.annotation.VisibleForTesting
-        fun resetForTest() { lastTask = null; lastResult = null; status = "Off"; phase = Phase.OFF }
+        fun resetForTest() { lastTask = null; lastResult = null; status = "Выключен"; phase = Phase.OFF }
 
         /** Set by the visible activity to mirror status changes. Called on the main thread. */
         var statusListener: ((String) -> Unit)? = null
