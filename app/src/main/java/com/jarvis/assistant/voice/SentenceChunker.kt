@@ -66,7 +66,7 @@ class SentenceChunker(
     private companion object {
         // Remove only common conversational lead-ins, and only before the first spoken Russian content.
         val ENGLISH_PREAMBLE = Regex(
-            """^(?:(?:well|okay|ok|sure(?: thing)?|certainly|of course|alright|all right|let me (?:check|see|think|look|verify|find out)(?: that)?(?: for you)?|i(?:'|’)ll (?:check|look|see|verify|find out)|checking(?: now)?|one moment)[.!?,:…]*\\s*)+""",
+            """^(?:(?:well|okay|ok|sure(?: thing)?|certainly|of course|alright|all right|let me (?:check|see|think|look|verify|find out)(?: that)?(?: for you)?|i(?:'|’)ll (?:check|look|see|verify|find out)|checking(?: now)?|one moment)[.!?,:…]*\s*)+""",
             RegexOption.IGNORE_CASE,
         )
     }
