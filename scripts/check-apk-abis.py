@@ -1,4 +1,4 @@
-"""Check that each installable APK contains native speech libraries for the advertised ABIs."""
+"""Check that each installable APK contains all required native engines for every advertised ABI."""
 import sys
 from pathlib import Path
 from zipfile import ZipFile
@@ -16,9 +16,7 @@ for name in [*ARCH, "universal"]:
         if packaged != expected:
             sys.exit(f"{apk}: expected {expected}, found {packaged}")
         for abi in expected:
-            required = ["libsherpa-onnx-jni.so", "libonnxruntime.so"]
-            if Path(f"app/src/main/jniLibs/{abi}/libllama_server.so").is_file():
-                required.append("libllama_server.so")
+            required = ["libllama_server.so", "libsherpa-onnx-jni.so", "libonnxruntime.so"]
             for library in required:
                 with package.open(f"lib/{abi}/{library}") as binary:
                     header = binary.read(20)
