@@ -128,6 +128,12 @@ class JarvisAccessibilityService : AccessibilityService() {
     fun screenshot(maxWidth: Int = 720): Pair<ByteArray, Float> {
         requireUnlocked()
         check(Settings(this).allowScreenshots) { "Screenshots are turned off in Settings." }
+        // A screenshot contains pixels, not just accessible labels. Fail closed if any visible window
+        // contains a password, verification code, card/account number or other value flagged as private.
+        val privateContentVisible = windows.any { window ->
+            runCatching { window.root?.let(ScreenReader::containsSensitiveContent) == true }.getOrDefault(false)
+        }
+        check(!privateContentVisible) { "Screenshots are blocked while private information is visible." }
         val latch = CountDownLatch(1)
         var result: Pair<ByteArray, Float>? = null
         var error: String? = null
