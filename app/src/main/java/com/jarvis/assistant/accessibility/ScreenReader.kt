@@ -136,7 +136,7 @@ object ScreenReader {
      * A window with a password or private-value field is withheld whole, because a parent may repeat a child's text.
      * Normal screen reading is bounded for performance; screenshot inspection fails closed if the scan limit is reached.
      */
-    internal fun containsSensitiveContent(root: AccessibilityNodeInfo, failClosedOnLimit: Boolean = false): Boolean {
+    internal fun containsSensitiveContent(root: AccessibilityNodeInfo, failClosedOnLimit: Boolean = false, blockNonEmptyEditable: Boolean = false): Boolean {
         val pending = ArrayDeque<AccessibilityNodeInfo>()
         pending.add(root)
         var visited = 0
@@ -144,6 +144,7 @@ object ScreenReader {
             val node = pending.removeLast()
             visited++
             if (sensitive(node) ||
+                (blockNonEmptyEditable && node.isEditable && !node.text.isNullOrBlank()) ||
                 listOf(node.text, node.contentDescription, node.hintText).any { value ->
                     value?.toString()?.let { SensitiveFilter.isSensitiveScreenText(it) } == true
                 }) return true
