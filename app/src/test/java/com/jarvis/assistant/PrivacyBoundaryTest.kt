@@ -39,6 +39,7 @@ class PrivacyBoundaryTest {
     private val memory = MemoryStore.get(app)
 
     @Before fun reset() {
+        TestCredentialKey.install()
         app.getSharedPreferences("jarvis", Context.MODE_PRIVATE).edit().clear().commit()
         memory.clearAll()
         JarvisService.resetForTest()
