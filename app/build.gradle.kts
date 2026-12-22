@@ -1,4 +1,6 @@
 import java.net.URI
+import java.net.HttpURLConnection
+import java.io.RandomAccessFile
 import java.security.MessageDigest
 
 plugins {
@@ -43,18 +45,33 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "BUNDLED_QWEN", "false")
+        }
         release {
             isMinifyEnabled = false
+            buildConfigField("boolean", "BUNDLED_QWEN", "false")
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
+        }
+        // Large, self-contained distribution. Build with: ./gradlew assemblePreloaded
+        create("preloaded") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "BUNDLED_QWEN", "true")
         }
     }
     // Lists the app's languages so Android 13+ offers Jarvis under Settings > Apps > Language.
     androidResources {
         generateLocaleConfig = true
+        noCompress += "gguf"
     }
+
+    // Generated at build time: the 1.12 GB model is not committed to git.
+    sourceSets.getByName("preloaded").assets.srcDir(layout.buildDirectory.dir("generated/preloaded/assets"))
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -94,6 +111,129 @@ android {
             )
         }
     }
+}
+
+
+// The optional self-contained APK contains Qwen before it is installed on the phone.
+// The model is pinned to an immutable Hub revision and verified before it enters the APK.
+val qwenRevision = "91cad51170dc346986eccefdc2dd33a9da36ead9"
+val qwenFileName = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
+val qwenDownloadUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/$qwenRevision/$qwenFileName"
+val qwenExpectedSize = 1_117_320_736L
+val qwenExpectedSha256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+val qwenAssets = layout.buildDirectory.dir("generated/preloaded/assets")
+val qwenAssetFile = qwenAssets.map { it.file("models/$qwenFileName") }
+val qwenLicenseFile = qwenAssets.map { it.file("licenses/QWEN-APACHE-2.0.txt") }
+
+fun sha256File(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered().use { input ->
+        val buffer = ByteArray(1024 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+val preparePreloadedQwen by tasks.registering {
+    group = "distribution"
+    description = "Downloads and verifies the pinned Qwen GGUF for the self-contained APK."
+    outputs.files(qwenAssetFile, qwenLicenseFile)
+
+    doLast {
+        val target = qwenAssetFile.get().asFile
+        val license = qwenLicenseFile.get().asFile
+        target.parentFile.mkdirs()
+        license.parentFile.mkdirs()
+
+        if (!target.isFile || target.length() != qwenExpectedSize || sha256File(target) != qwenExpectedSha256) {
+            val part = File(target.parentFile, "$qwenFileName.part")
+            var attempt = 0
+            var lastError: Exception? = null
+            while (attempt < 8 && (!part.isFile || part.length() < qwenExpectedSize)) {
+                attempt++
+                val offset = if (part.isFile) part.length() else 0L
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = URI(qwenDownloadUrl).toURL().openConnection() as HttpURLConnection
+                    connection.instanceFollowRedirects = true
+                    connection.connectTimeout = 30_000
+                    connection.readTimeout = 120_000
+                    connection.setRequestProperty("User-Agent", "Jarvis-Android-Build")
+                    connection.setRequestProperty("Accept-Encoding", "identity")
+                    if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
+                    val code = connection.responseCode
+
+                    if (offset > 0 && code == HttpURLConnection.HTTP_OK) {
+                        // This host ignored Range; restart from byte zero rather than append a duplicate body.
+                        part.delete()
+                        continue
+                    }
+                    if (offset > 0 && code != HttpURLConnection.HTTP_PARTIAL) {
+                        throw GradleException("Qwen server did not resume the file (HTTP $code).")
+                    }
+                    if (offset == 0L && code !in 200..299) {
+                        throw GradleException("Qwen server returned HTTP $code.")
+                    }
+
+                    RandomAccessFile(part, "rw").use { output ->
+                        output.seek(if (code == HttpURLConnection.HTTP_PARTIAL) offset else 0L)
+                        connection.inputStream.use { input ->
+                            val buffer = ByteArray(1024 * 1024)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                if (output.filePointer > qwenExpectedSize) {
+                                    throw GradleException("Qwen download is larger than the pinned file size.")
+                                }
+                            }
+                        }
+                    }
+                    if (part.length() == qwenExpectedSize) break
+                    throw java.io.IOException("Qwen download ended at \${part.length()} of $qwenExpectedSize bytes.")
+                } catch (e: Exception) {
+                    lastError = e
+                    logger.warn("Qwen download attempt $attempt failed: \${e.message}")
+                    if (attempt < 8) Thread.sleep(2_000L * attempt)
+                } finally {
+                    connection?.disconnect()
+                }
+            }
+
+            if (!part.isFile || part.length() != qwenExpectedSize) {
+                throw GradleException("Could not download the complete Qwen model after 8 attempts.", lastError)
+            }
+            val digest = sha256File(part)
+            if (digest != qwenExpectedSha256) {
+                part.delete()
+                throw GradleException("Qwen SHA-256 mismatch: expected $qwenExpectedSha256, got $digest.")
+            }
+            if (target.exists() && !target.delete()) throw GradleException("Could not replace old Qwen model asset.")
+            if (!part.renameTo(target)) throw GradleException("Could not place verified Qwen model in generated assets.")
+        }
+
+        // Preserve the model's Apache 2.0 license in the APK alongside the weights.
+        if (!license.isFile || license.length() < 5_000L) {
+            val licenseUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/$qwenRevision/LICENSE"
+            val temporary = File(license.parentFile, "QWEN-APACHE-2.0.txt.part")
+            URI(licenseUrl).toURL().openStream().use { input ->
+                temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+            }
+            if (temporary.length() < 5_000L) throw GradleException("Could not fetch the Qwen Apache 2.0 license.")
+            if (license.exists()) license.delete()
+            if (!temporary.renameTo(license)) throw GradleException("Could not save Qwen license.")
+        }
+        logger.lifecycle("Verified bundled Qwen model: \${target.length()} bytes, SHA-256 $qwenExpectedSha256")
+    }
+}
+
+// Only the preloaded variant downloads Qwen; normal debug/release builds stay small.
+tasks.configureEach {
+    if (name == "mergePreloadedAssets") dependsOn(preparePreloadedQwen)
 }
 
 val sherpaVersion = "1.13.8"
