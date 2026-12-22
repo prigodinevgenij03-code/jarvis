@@ -22,10 +22,10 @@ class GgufDownloader(
     private val expectedSha256: String? = null,
     private val expectedSize: Long? = null,
     private val freeSpace: () -> Long = { (dest.absoluteFile.parentFile ?: File(".")).usableSpace },
-    private val connectTimeoutMs: Int = 15_000,
-    private val readTimeoutMs: Int = 30_000,
-    private val maxAttempts: Int = 5,
-    private val retryPauseMs: Long = 1500L,
+    private val connectTimeoutMs: Int = 25_000,
+    private val readTimeoutMs: Int = 90_000,
+    private val maxAttempts: Int = 7,
+    private val retryPauseMs: Long = 2_000L,
     /** Allows loopback HTTP only in JVM tests. Production downloads must use trusted HTTPS hosts. */
     internal val allowInsecureLocalhostForTests: Boolean = false,
 ) {
@@ -70,9 +70,18 @@ class GgufDownloader(
         val sha = expectedSha256?.lowercase()?.takeIf { SHA256_PATTERN.matches(it) }
             ?: return Result.Failed("This model source has no valid pinned SHA-256 checksum.", false)
 
+        // A pinned size avoids a separate network round-trip before a 1+ GB download.
+        // For generic models without a pinned size, metadata lookup itself is retried.
         onPhase("Checking the download")
-        val remote = try { fetchRemote() } catch (e: IOException) { return Result.Failed("Can't reach the download server: ${e.message}", true) }
-        val total = expectedSize ?: remote.size ?: return Result.Failed("The server did not say how big the file is.", true)
+        val remote = if (expectedSize == null) {
+            try {
+                fetchRemoteWithRetry(onPhase)
+            } catch (e: IOException) {
+                return Result.Failed("Can't reach the download server after retries: ${e.message}", true)
+            }
+        } else null
+        if (cancelled) return Result.Cancelled
+        val total = expectedSize ?: remote?.size ?: return Result.Failed("The server did not say how big the file is.", true)
         if (total <= 0 || total > MAX_MODEL_BYTES) {
             return Result.Failed("The model file size is outside the allowed limit.", false)
         }
@@ -166,10 +175,26 @@ class GgufDownloader(
      * endpoints reject HEAD or omit Content-Length on redirected responses, while
      * a ranged GET is supported by the actual file-serving path.
      */
+    private fun fetchRemoteWithRetry(onPhase: (String) -> Unit): Remote? {
+        var lastError: IOException? = null
+        for (attempt in 1..maxAttempts) {
+            if (cancelled) return null
+            try {
+                return fetchRemote()
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt == maxAttempts) break
+                onPhase("Connection lost, retrying")
+                if (!pause(retryPauseMs * attempt)) return null
+            }
+        }
+        throw lastError ?: IOException("Unable to read model size")
+    }
+
     private fun fetchRemote(): Remote {
         val c = open(url, "GET", 0L, forceRange = true)
         return try {
-            val contentRange = Regex("""^bytes\s+\d+-\d+/(\d+)$""", RegexOption.IGNORE_CASE)
+            val contentRange = Regex("""^bytes\\s+\\d+-\\d+/(\\d+)$""", RegexOption.IGNORE_CASE)
                 .matchEntire(c.getHeaderField("Content-Range").orEmpty())
                 ?.groupValues?.get(1)?.toLongOrNull()
             val size = contentRange
@@ -183,8 +208,7 @@ class GgufDownloader(
 
     private fun trustedDownloadHost(host: String): Boolean =
         host == "huggingface.co" || host.endsWith(".huggingface.co") ||
-            host == "xethub.hf.co" || host.endsWith(".xethub.hf.co") ||
-            host == "hf-mirror.com" || host.endsWith(".hf-mirror.com")
+            host == "xethub.hf.co" || host.endsWith(".xethub.hf.co")
 
     /** Returns false if cancelled. Throws IOException when the connection drops. */
     private fun fetchInto(target: File, total: Long, onProgress: (Long, Long) -> Unit): Boolean {
