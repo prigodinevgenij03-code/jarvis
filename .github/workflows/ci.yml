@@ -14,7 +14,8 @@ env:
 
 # A newer push to the same branch replaces a build that is still running.
 concurrency:
-  group: ci-${{ github.ref }}
+  # Push and pull-request events for the same branch share one native build.
+  group: ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
