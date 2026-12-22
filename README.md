@@ -213,8 +213,12 @@ You need **JDK 17+** and the **Android SDK** (API 35). Android Studio provides b
 ```bash
 git clone https://github.com/judejulius/jarvis.git
 cd jarvis
-./gradlew assembleDebug        # the first build downloads sherpa-onnx (50 MB)
-adb install -r app/build/outputs/apk/debug/app-universal-debug.apk
+./gradlew assembleDebug        # standard APK; downloads sherpa-onnx on first build
+./gradlew assemblePreloaded   # self-contained arm64 APK with Qwen 2.5 1.5B Q4_K_M inside
+adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+
+# Self-contained APK output:
+# app/build/outputs/apk/preloaded/app-arm64-v8a-preloaded.apk
 ```
 
 Run the tests:
