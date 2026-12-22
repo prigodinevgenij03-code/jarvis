@@ -16,13 +16,12 @@ class RuntimeConfigTest {
         assertFalse("0.0.0.0" in a)
     }
 
-    @Test fun modelDownloadHasAnIndependentMirrorAndPinnedIntegrityCheck() {
-        assertEquals(2, RuntimeConfig.MODEL_URLS.size)
-        assertTrue(RuntimeConfig.MODEL_URLS[0].startsWith("https://hf-mirror.com/"))
-        assertTrue(RuntimeConfig.MODEL_URLS[1].startsWith("https://huggingface.co/"))
-        assertTrue(RuntimeConfig.MODEL_URLS.all { it.contains("91cad51170dc346986eccefdc2dd33a9da36ead9") })
-        assertTrue(RuntimeConfig.MODEL_URLS.all { it.endsWith(RuntimeConfig.MODEL_FILE) })
-        assertTrue(RuntimeConfig.MODEL_SHA256.matches(Regex("[0-9a-f]{64}")))
+    @Test fun modelDownloadUsesPinnedOfficialRevisionSizeAndIntegrity() {
+        assertEquals(1, RuntimeConfig.MODEL_URLS.size)
+        assertTrue(RuntimeConfig.MODEL_URLS.single().startsWith("https://huggingface.co/"))
+        assertTrue(RuntimeConfig.MODEL_URLS.single().contains("91cad51170dc346986eccefdc2dd33a9da36ead9"))
+        assertTrue(RuntimeConfig.MODEL_URLS.single().endsWith(RuntimeConfig.MODEL_FILE))
+        assertEquals(1_117_320_736L, RuntimeConfig.MODEL_SIZE_BYTES)
         assertEquals("6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", RuntimeConfig.MODEL_SHA256)
     }
 
