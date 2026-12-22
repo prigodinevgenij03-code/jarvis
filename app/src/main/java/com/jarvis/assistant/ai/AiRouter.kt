@@ -7,6 +7,7 @@ import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.runtime.ModelDownloadService
 import com.jarvis.assistant.runtime.RuntimeConfig
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -75,7 +76,7 @@ class AiRouter(
             }
             // A preloaded APK can copy its bundled model locally without internet, including in Offline mode.
             // Other variants prepare Qwen on Wi-Fi unless the user separately allowed mobile data.
-            rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
+            ModelDownloadService.start(context, settings.downloadModelOnMobile)
             val fallback = if (BuildConfig.BUNDLED_QWEN) {
                 "Устанавливаю встроенную модель Qwen."
             } else {
