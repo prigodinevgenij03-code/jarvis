@@ -178,7 +178,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         reason.contains("size", ignoreCase = true) ->
             "Скачанный файл модели имеет неверный размер."
         reason.contains("reach", ignoreCase = true) || reason.contains("connection", ignoreCase = true) ->
-            "Не удалось подключиться к серверу загрузки модели."
+            "Не удалось подключиться к основному и резервному серверам загрузки модели. Проверьте интернет или VPN и повторите попытку."
         else -> "Не удалось скачать локальную модель Qwen. Проверьте подключение и свободное место."
     }
 
