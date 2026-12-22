@@ -34,6 +34,7 @@ class EmbeddedRuntime private constructor(context: Context) {
     private val settings = Settings(app)
     private val lock = Any()
     private val downloadRunning = AtomicBoolean(false)
+    @Volatile private var bundledInstallCancelled = false
 
     @Volatile private var process: Process? = null
     @Volatile private var socketFile: File? = null
@@ -111,6 +112,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         // The preloaded APK contains the exact model asset. Install it locally without network access.
         if (BuildConfig.BUNDLED_QWEN) {
             if (!downloadRunning.compareAndSet(false, true)) return
+            bundledInstallCancelled = false
             Thread({
                 try {
                     installBundledModel()
@@ -137,6 +139,7 @@ class EmbeddedRuntime private constructor(context: Context) {
     }
 
     fun cancelDownload() {
+        bundledInstallCancelled = true
         downloader?.cancel()
     }
 
@@ -157,6 +160,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                     val buffer = ByteArray(1024 * 1024)
                     var copied = 0L
                     while (true) {
+                        if (bundledInstallCancelled) throw java.util.concurrent.CancellationException("Установка остановлена")
                         val count = input.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
@@ -184,8 +188,12 @@ class EmbeddedRuntime private constructor(context: Context) {
             set(Status(Phase.STOPPED, "Встроенная модель Qwen установлена"))
         } catch (e: Exception) {
             part.delete()
-            Log.e(TAG, "Could not install bundled Qwen model", e)
-            set(Status(Phase.NO_MODEL, "Не удалось установить встроенную Qwen: ${e.message ?: "ошибка чтения APK"}"))
+            if (e is java.util.concurrent.CancellationException) {
+                set(Status(Phase.NO_MODEL, "Установка встроенной модели остановлена. Её можно запустить повторно."))
+            } else {
+                Log.e(TAG, "Could not install bundled Qwen model", e)
+                set(Status(Phase.NO_MODEL, "Не удалось установить встроенную Qwen: ${e.message ?: "ошибка чтения APK"}"))
+            }
         }
     }
 
