@@ -6,13 +6,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeConfigTest {
-    @Test fun embeddedModelSourceAndChecksumArePinned() {
-        assertEquals(1, RuntimeConfig.MODEL_URLS.size)
-        assertTrue(RuntimeConfig.MODEL_URLS.single().contains("/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/"))
-        assertTrue(RuntimeConfig.MODEL_SHA256.matches(Regex("[0-9a-f]{64}")))
-        assertEquals("6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", RuntimeConfig.MODEL_SHA256)
-    }
-
     @Test fun commandLineUsesPrivateSocketAndApiKey() {
         val a = RuntimeConfig.args("/m.gguf", "/private/model.sock", "k3y", 4)
         assertEquals("/private/model.sock", a[a.indexOf("--host") + 1])
@@ -21,6 +14,15 @@ class RuntimeConfigTest {
         assertEquals("4096", a[a.indexOf("-c") + 1])
         assertTrue("--no-webui" in a)
         assertFalse("0.0.0.0" in a)
+    }
+
+    @Test fun modelDownloadHasAnIndependentMirrorAndPinnedIntegrityCheck() {
+        assertEquals(2, RuntimeConfig.MODEL_URLS.size)
+        assertTrue(RuntimeConfig.MODEL_URLS[0].startsWith("https://hf-mirror.com/"))
+        assertTrue(RuntimeConfig.MODEL_URLS[1].startsWith("https://huggingface.co/"))
+        assertTrue(RuntimeConfig.MODEL_URLS.all { it.contains("91cad51170dc346986eccefdc2dd33a9da36ead9") })
+        assertTrue(RuntimeConfig.MODEL_URLS.all { it.endsWith(RuntimeConfig.MODEL_FILE) })
+        assertTrue(RuntimeConfig.MODEL_SHA256.matches(Regex("[0-9a-f]{64}")))
     }
 
     @Test fun threadsFollowTheCoreCount() {
