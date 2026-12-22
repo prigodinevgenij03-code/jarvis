@@ -79,7 +79,11 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     fun modelFile(): File = File(File(app.filesDir, "models"), RuntimeConfig.MODEL_FILE)
 
-    fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile()).isComplete()
+    fun hasModel(): Boolean = GgufDownloader(
+        "https://invalid.example/",
+        modelFile(),
+        expectedSha256 = RuntimeConfig.MODEL_SHA256,
+    ).isComplete()
 
     fun baseUrl(): String = "http://localhost/v1"
 
