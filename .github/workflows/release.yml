@@ -41,7 +41,7 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: app/src/main/jniLibs/*/libllama_server.so
-          key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
+          key: llama-server-arm64-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
 
       - name: Build on-device model runtimes
         id: llama-build
@@ -56,7 +56,7 @@ jobs:
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
       - name: Run tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug lintRelease
+        run: ./gradlew testDebugUnitTest lintDebug lintRelease lintPreloaded
 
       - name: Build signed release APK
         env:
@@ -66,12 +66,14 @@ jobs:
           JARVIS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
+          # Both variants are signed with the same permanent keystore.
+          # The preloaded APK includes Qwen and remains below the 2 GiB sideload limit.
+          JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease assemblePreloaded
           python3 scripts/check-apk-abis.py release
-          for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "app/build/outputs/apk/release/app-${abi}-release.apk" "Jarvis-${GITHUB_REF_NAME}-${abi}.apk"
-          done
-          cp app/build/outputs/apk/release/app-universal-release.apk "Jarvis-${GITHUB_REF_NAME}.apk"
+          python3 scripts/check-apk-abis.py preloaded
+          python3 scripts/check-preloaded-apk.py app/build/outputs/apk/preloaded/app-arm64-v8a-preloaded.apk
+          cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "Jarvis-${GITHUB_REF_NAME}-arm64-v8a.apk"
+          cp app/build/outputs/apk/preloaded/app-arm64-v8a-preloaded.apk "Jarvis-${GITHUB_REF_NAME}-arm64-v8a-preloaded.apk"
 
       - name: Verify every public APK
         env:
