@@ -138,8 +138,9 @@ private fun openTrustedQwenConnection(
     repeat(6) {
         val host = current.host?.lowercase()
             ?: throw GradleException("Qwen server redirect has no hostname.")
+        // Hugging Face model content is served by huggingface.co and official hf.co CDN/storage hosts.
         val trustedHost = host == "huggingface.co" || host.endsWith(".huggingface.co") ||
-            host == "xethub.hf.co" || host.endsWith(".xethub.hf.co")
+            host == "hf.co" || host.endsWith(".hf.co")
         if (!current.scheme.equals("https", ignoreCase = true) ||
             current.rawUserInfo != null || (current.port != -1 && current.port != 443) || !trustedHost) {
             throw GradleException("Refusing an untrusted Qwen download redirect.")
