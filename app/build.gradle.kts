@@ -308,9 +308,11 @@ val preparePreloadedQwen by tasks.registering {
 
 // Only the preloaded variant downloads Qwen; normal debug/release builds stay small.
 tasks.configureEach {
-    // The asset merger and AGP's preloaded lint model both read the generated asset directory.
+    // The asset merger and every AGP lint task for the preloaded variant read this generated directory.
     // Declare the producer dependency for each consumer to satisfy Gradle's task validation.
-    if (name == "mergePreloadedAssets" || name == "generatePreloadedLintVitalReportModel") {
+    val taskName = name.lowercase()
+    if (name == "mergePreloadedAssets" ||
+        (taskName.contains("preloaded") && taskName.contains("lint"))) {
         dependsOn(preparePreloadedQwen)
     }
 }
