@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.jarvis.assistant.R
 import com.jarvis.assistant.ui.MainActivity
@@ -25,6 +26,7 @@ class ModelDownloadService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var runtime: EmbeddedRuntime
     private var activeStartId = 0
+    private var wakeLock: PowerManager.WakeLock? = null
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -32,8 +34,10 @@ class ModelDownloadService : Service() {
             val state = runtime.status
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(state))
             if (runtime.isDownloadRunning) {
+                holdCpuAwake()
                 main.postDelayed(this, POLL_MS)
             } else {
+                releaseCpuWakeLock()
                 // Let the final notification update be visible before removing the foreground service.
                 main.postDelayed({
                     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -69,6 +73,7 @@ class ModelDownloadService : Service() {
                 enterForeground(runtime.status)
                 val allowMobile = intent?.getBooleanExtra(EXTRA_ALLOW_MOBILE, false) ?: false
                 runtime.startDownloadIfNeeded(allowMobile)
+                if (runtime.isDownloadRunning) holdCpuAwake()
                 main.removeCallbacks(refresh)
                 main.post(refresh)
             }
@@ -117,8 +122,26 @@ class ModelDownloadService : Service() {
             .build()
     }
 
+    private fun holdCpuAwake() {
+        if (wakeLock?.isHeld == true) return
+        val pm = getSystemService(PowerManager::class.java)
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:QwenDownload").apply {
+            setReferenceCounted(false)
+            // Bound the lock even if Android cannot deliver the service's cleanup callback.
+            acquire(WAKE_LOCK_TIMEOUT_MS)
+        }
+    }
+
+    private fun releaseCpuWakeLock() {
+        runCatching {
+            wakeLock?.takeIf { it.isHeld }?.release()
+        }
+        wakeLock = null
+    }
+
     override fun onDestroy() {
         main.removeCallbacks(refresh)
+        releaseCpuWakeLock()
         super.onDestroy()
     }
 
@@ -128,6 +151,7 @@ class ModelDownloadService : Service() {
         private const val CHANNEL_ID = "jarvis_model_download"
         private const val NOTIFICATION_ID = 24
         private const val POLL_MS = 850L
+        private const val WAKE_LOCK_TIMEOUT_MS = 5 * 60 * 60 * 1000L
         private const val EXTRA_ALLOW_MOBILE = "allow_mobile_data"
         private const val ACTION_CANCEL = "com.jarvis.assistant.CANCEL_MODEL_DOWNLOAD"
 
