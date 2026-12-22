@@ -3,6 +3,7 @@ package com.jarvis.assistant.ai
 import android.content.Context
 import android.os.SystemClock
 import com.jarvis.assistant.ModelProfile
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.runtime.EmbeddedRuntime
@@ -67,14 +68,20 @@ class AiRouter(
     private fun builtinReady(hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         val rt = runtime ?: return false
         if (!rt.hasModel()) {
-            if (settings.aiMode == AiMode.OFFLINE) {
+            val offlineMode = settings.aiMode == AiMode.OFFLINE
+            if (!RuntimeConfig.shouldPrepareMissingModelAutomatically(offlineMode, BuildConfig.BUNDLED_QWEN)) {
                 status("Скачайте локальную модель в настройках, чтобы использовать автономный режим.")
                 return false
             }
-            // The user enabled the embedded model: prepare it on Wi-Fi even when the API is configured as fallback.
-            // Mobile data remains blocked unless the separate mobile-download setting is enabled.
+            // A preloaded APK can copy its bundled model locally without internet, including in Offline mode.
+            // Other variants prepare Qwen on Wi-Fi unless the user separately allowed mobile data.
             rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
-            status(rt.status.detail.ifBlank { "Подготавливаю локальную модель Qwen. Пока она загружается, доступен подключённый API." })
+            val fallback = if (BuildConfig.BUNDLED_QWEN) {
+                "Устанавливаю встроенную модель Qwen."
+            } else {
+                "Подготавливаю локальную модель Qwen. Пока она загружается, доступен подключённый API."
+            }
+            status(rt.status.detail.ifBlank { fallback })
             return false
         }
         if (rt.health() == ServerHealth.State.OK) { rt.touch(); return true }
