@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, "fix/**"]
   pull_request:
   workflow_dispatch:
 
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -59,10 +59,12 @@ jobs:
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
       # The native runtime is mandatory: the ABI check below fails if any target APK lacks it.
-      - name: Build debug APK
+      - name: Build standard and self-contained APKs
         run: |
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug assemblePreloaded
           python3 scripts/check-apk-abis.py debug
+          python3 scripts/check-apk-abis.py preloaded
+          python3 scripts/check-preloaded-apk.py app/build/outputs/apk/preloaded/app-arm64-v8a-preloaded.apk
 
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug
@@ -73,6 +75,14 @@ jobs:
         with:
           name: jarvis-verified-debug-apk
           path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload self-contained Qwen APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: jarvis-preloaded-qwen-apk
+          path: app/build/outputs/apk/preloaded/app-arm64-v8a-preloaded.apk
           if-no-files-found: error
           retention-days: 7
 
