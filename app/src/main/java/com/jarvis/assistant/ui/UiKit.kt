@@ -1,5 +1,6 @@
 package com.jarvis.assistant.ui
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.RenderEffect
@@ -38,6 +39,7 @@ fun Context.color(id: Int) = ContextCompat.getColor(this, id)
 
 
 /** Subtle iOS-like glass press: compress, soften the edge and spring back on release. */
+@SuppressLint("ClickableViewAccessibility") // Visual-only feedback; false leaves click dispatch to the View.
 fun View.applyGlassPressFeedback() {
     val restingElevation = elevation
     setOnTouchListener { target, event ->
