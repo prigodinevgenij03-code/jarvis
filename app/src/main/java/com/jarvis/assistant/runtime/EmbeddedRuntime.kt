@@ -217,11 +217,13 @@ class EmbeddedRuntime private constructor(context: Context) {
     private fun downloadNow(allowMobileData: Boolean) {
         var lastReason = "Не удалось скачать локальную модель Qwen. Повторите попытку позже."
         for (url in RuntimeConfig.MODEL_URLS) {
+            val target = modelFile()
             val d = GgufDownloader(
                 url,
-                modelFile(),
+                target,
                 expectedSha256 = RuntimeConfig.MODEL_SHA256,
                 expectedSize = RuntimeConfig.MODEL_SIZE_BYTES,
+                freeSpace = { allocatableSpace(target.parentFile ?: app.filesDir) },
             )
             downloader = d
             var lastPct = -1
