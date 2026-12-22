@@ -152,6 +152,13 @@ class EmbeddedRuntime private constructor(context: Context) {
         val part = File(target.path + ".installing")
         val marker = File(target.path + ".ok")
         target.parentFile?.mkdirs()
+        val requiredSpace = RuntimeConfig.MODEL_SIZE_BYTES + 128L * 1024L * 1024L
+        val availableSpace = target.parentFile?.usableSpace ?: 0L
+        if (availableSpace < requiredSpace) {
+            val missingMb = ((requiredSpace - availableSpace + 1024L * 1024L - 1) / (1024L * 1024L)).coerceAtLeast(1L)
+            set(Status(Phase.NO_MODEL, "Недостаточно места для встроенной Qwen. Освободите ещё не менее $missingMb МБ."))
+            return
+        }
         part.delete()
         set(Status(Phase.DOWNLOADING, "Устанавливаю встроенную модель Qwen", 0))
         try {
