@@ -120,9 +120,11 @@ Routine steps run locally on an unlocked phone. If a step fails, Jarvis tells yo
 - An API key for a cloud model, **or** a computer running LM Studio or Ollama.
 
 ### Download
-1. Get the latest `Jarvis-*.apk` from [**Releases**](https://github.com/judejulius/jarvis/releases).
+1. Get the latest ARM64 APK from [**Releases**](https://github.com/judejulius/jarvis/releases).
+   - Choose `*-arm64-v8a-preloaded.apk` for the self-contained build with Qwen already inside (about 1.15 GB).
+   - Choose `*-arm64-v8a.apk` for the smaller build, which downloads the model from Hugging Face when needed.
 2. Open it on your phone. If asked, allow your browser or file manager to **install unknown apps**.
-3. Open Jarvis and follow the setup walkthrough.
+3. Open Jarvis and follow the setup walkthrough. The preloaded build copies Qwen into private app storage on first launch, so keep about 1.2 GB free.
 
 > Jarvis is not on the Play Store. Google restricts apps that use the accessibility service the way Jarvis does, so it's distributed for sideloading.
 
