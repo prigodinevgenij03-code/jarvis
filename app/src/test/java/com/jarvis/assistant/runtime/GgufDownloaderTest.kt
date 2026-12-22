@@ -214,6 +214,25 @@ class GgufDownloaderTest {
         } finally { srv.close() }
     }
 
+    @Test fun refusesTrustedHostOnUnexpectedPort() {
+        val srv = Server(
+            body,
+            sha(body),
+            redirect = true,
+            redirectLocation = "https://huggingface.co:444/model.gguf",
+        )
+        val dir = tmp()
+        try {
+            val r = downloader("${srv.base}/model.gguf", File(dir, "m.gguf")).download()
+            assertTrue(r.toString(), r is GgufDownloader.Result.Failed)
+            assertFalse(File(dir, "m.gguf").exists())
+            assertTrue(
+                "the downloader must reject a trusted hostname on a nonstandard port: ${srv.requests}",
+                srv.requests.all { it.startsWith("GET /model.gguf") },
+            )
+        } finally { srv.close() }
+    }
+
     @Test fun refusesRedirectThatDowngradesTrustedHostToHttp() {
         val srv = Server(
             body,
