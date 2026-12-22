@@ -194,7 +194,7 @@ val preparePreloadedQwen by tasks.registering {
                         throw GradleException("Qwen server returned HTTP $code.")
                     }
                     if (code == HttpURLConnection.HTTP_PARTIAL) {
-                        val match = Regex("""^bytes (\\d+)-(\\d+)/(\\d+)$""")
+                        val match = Regex("""^bytes (\d+)-(\d+)/(\d+)$""")
                             .matchEntire(conn.getHeaderField("Content-Range").orEmpty())
                             ?: throw GradleException("Qwen server returned an invalid Content-Range.")
                         val rangeStart = match.groupValues[1].toLong()
