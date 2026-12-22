@@ -285,4 +285,10 @@
     <string name="task_step_stopped">Task stopped.</string>
     <string name="task_step_action_failed">Could not finish the %1$s step.</string>
     <string name="task_step_app_opened">Opened %1$s.</string>
+
+    <string name="install_embedded_model">Install built-in Qwen model</string>
+    <string name="runtime_installing_percent">Installing built-in model: %1$d%% (%2$s)</string>
+    <string name="runtime_installing">Installing built-in model… (%1$s)</string>
+    <string name="stop_installation">Stop installation</string>
+
 </resources>
