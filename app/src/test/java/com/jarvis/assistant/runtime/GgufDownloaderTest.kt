@@ -214,6 +214,25 @@ class GgufDownloaderTest {
         } finally { srv.close() }
     }
 
+    @Test fun refusesRedirectThatDowngradesTrustedHostToHttp() {
+        val srv = Server(
+            body,
+            sha(body),
+            redirect = true,
+            redirectLocation = "http://huggingface.co/model.gguf",
+        )
+        val dir = tmp()
+        try {
+            val r = downloader("${srv.base}/model.gguf", File(dir, "m.gguf")).download()
+            assertTrue(r.toString(), r is GgufDownloader.Result.Failed)
+            assertFalse(File(dir, "m.gguf").exists())
+            assertTrue(
+                "the downloader must reject an HTTPS-to-HTTP redirect: ${srv.requests}",
+                srv.requests.all { it.startsWith("GET /model.gguf") },
+            )
+        } finally { srv.close() }
+    }
+
     @Test fun plainHttpToARemoteHostIsRefused() {
         val r = GgufDownloader("http://example.com/model.gguf", File(tmp(), "m.gguf"), expectedSha256 = sha(body), retryPauseMs = 10).download()
         assertTrue(r.toString(), r is GgufDownloader.Result.Failed)
