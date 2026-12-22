@@ -23,6 +23,7 @@ class RuntimeConfigTest {
         assertTrue(RuntimeConfig.MODEL_URLS.all { it.contains("91cad51170dc346986eccefdc2dd33a9da36ead9") })
         assertTrue(RuntimeConfig.MODEL_URLS.all { it.endsWith(RuntimeConfig.MODEL_FILE) })
         assertTrue(RuntimeConfig.MODEL_SHA256.matches(Regex("[0-9a-f]{64}")))
+        assertEquals("6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", RuntimeConfig.MODEL_SHA256)
     }
 
     @Test fun threadsFollowTheCoreCount() {
