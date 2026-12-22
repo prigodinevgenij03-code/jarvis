@@ -3,6 +3,7 @@ package com.jarvis.assistant.runtime
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.Connectivity
 import com.jarvis.assistant.ai.ServerHealth
@@ -106,6 +107,20 @@ class EmbeddedRuntime private constructor(context: Context) {
      */
     fun startDownloadIfNeeded(allowMobileData: Boolean) {
         if (hasModel()) { if (status.phase == Phase.NO_MODEL) set(Status(Phase.STOPPED)); return }
+
+        // The preloaded APK contains the exact model asset. Install it locally without network access.
+        if (BuildConfig.BUNDLED_QWEN) {
+            if (!downloadRunning.compareAndSet(false, true)) return
+            Thread({
+                try {
+                    installBundledModel()
+                } finally {
+                    downloadRunning.set(false)
+                }
+            }, "jarvis-bundled-qwen-install").apply { isDaemon = true }.start()
+            return
+        }
+
         if (!Connectivity.isOnline(app)) { set(Status(Phase.NO_MODEL, "Подключитесь к интернету, чтобы скачать локальную модель Qwen.")); return }
         if (!allowMobileData && Connectivity.isMetered(app)) {
             set(Status(Phase.NO_MODEL, "Модель Qwen весит около 1 ГБ. Подключитесь к Wi-Fi или разрешите загрузку через мобильную сеть в настройках."))
@@ -123,6 +138,55 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     fun cancelDownload() {
         downloader?.cancel()
+    }
+
+    /**
+     * Copies the model embedded in the preloaded APK into private app storage.
+     * The checksum is checked again after extraction before the runtime can start.
+     */
+    private fun installBundledModel() {
+        val target = modelFile()
+        val part = File(target.path + ".installing")
+        val marker = File(target.path + ".ok")
+        target.parentFile?.mkdirs()
+        part.delete()
+        set(Status(Phase.DOWNLOADING, "Устанавливаю встроенную модель Qwen", 0))
+        try {
+            app.assets.open("models/${RuntimeConfig.MODEL_FILE}").buffered().use { input ->
+                part.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(1024 * 1024)
+                    var copied = 0L
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        copied += count
+                        val percent = (copied * 100 / RuntimeConfig.MODEL_SIZE_BYTES).toInt().coerceIn(0, 100)
+                        set(Status(Phase.DOWNLOADING, "Устанавливаю встроенную модель Qwen", percent))
+                    }
+                }
+            }
+
+            if (part.length() != RuntimeConfig.MODEL_SIZE_BYTES) {
+                throw java.io.IOException("Встроенная модель имеет неверный размер.")
+            }
+            if (!GgufDownloader.hasGgufHeader(part)) {
+                throw java.io.IOException("Встроенный файл не является моделью GGUF.")
+            }
+            if (GgufDownloader.sha256Of(part) != RuntimeConfig.MODEL_SHA256) {
+                throw java.io.IOException("Контрольная сумма встроенной модели не совпала.")
+            }
+
+            marker.delete()
+            if (target.exists() && !target.delete()) throw java.io.IOException("Не удалось заменить файл модели.")
+            if (!part.renameTo(target)) throw java.io.IOException("Не удалось сохранить модель в память приложения.")
+            marker.writeText("${target.length()}:${RuntimeConfig.MODEL_SHA256}")
+            set(Status(Phase.STOPPED, "Встроенная модель Qwen установлена"))
+        } catch (e: Exception) {
+            part.delete()
+            Log.e(TAG, "Could not install bundled Qwen model", e)
+            set(Status(Phase.NO_MODEL, "Не удалось установить встроенную Qwen: ${e.message ?: "ошибка чтения APK"}"))
+        }
     }
 
     private fun downloadNow(allowMobileData: Boolean) {
