@@ -308,7 +308,11 @@ val preparePreloadedQwen by tasks.registering {
 
 // Only the preloaded variant downloads Qwen; normal debug/release builds stay small.
 tasks.configureEach {
-    if (name == "mergePreloadedAssets") dependsOn(preparePreloadedQwen)
+    // The asset merger and AGP's preloaded lint model both read the generated asset directory.
+    // Declare the producer dependency for each consumer to satisfy Gradle's task validation.
+    if (name == "mergePreloadedAssets" || name == "generatePreloadedLintVitalReportModel") {
+        dependsOn(preparePreloadedQwen)
+    }
 }
 
 val sherpaVersion = "1.13.8"
