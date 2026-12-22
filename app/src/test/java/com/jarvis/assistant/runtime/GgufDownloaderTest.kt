@@ -15,7 +15,13 @@ class GgufDownloaderTest {
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
 
     /** A tiny HTTP server: HEAD/GET, Range, optional redirect, optional connection cut, custom checksum header. */
-    private class Server(val data: ByteArray, val linkedSha: String?, var cutFirstGetAfter: Long = -1, val redirect: Boolean = false) {
+    private class Server(
+        val data: ByteArray,
+        val linkedSha: String?,
+        var cutFirstGetAfter: Long = -1,
+        val redirect: Boolean = false,
+        var metadataFailuresRemaining: Int = 0,
+    ) {
         val ss = ServerSocket(0)
         val requests = CopyOnWriteArrayList<String>()
         private var gets = 0
@@ -43,6 +49,12 @@ class GgufDownloaderTest {
                 out.write("\r\n".toByteArray()); out.flush(); return
             }
             val rangeHeader = headers["range"]
+            if (rangeHeader == "bytes=0-0" && metadataFailuresRemaining > 0) {
+                metadataFailuresRemaining--
+                out.write("HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n".toByteArray())
+                out.flush()
+                return
+            }
             val from = rangeHeader?.substringAfter("bytes=")?.substringBefore('-')?.toLongOrNull() ?: 0L
             val requestedEnd = rangeHeader?.substringAfter('-')?.toLongOrNull()
             val end = requestedEnd?.coerceAtMost(data.size.toLong() - 1) ?: (data.size.toLong() - 1)
@@ -71,11 +83,13 @@ class GgufDownloaderTest {
         url: String,
         dest: File,
         expectedSha256: String = sha(body),
+        expectedSize: Long? = body.size.toLong(),
         freeSpace: () -> Long = { dest.absoluteFile.parentFile?.usableSpace ?: 0L },
     ) = GgufDownloader(
         url = url,
         dest = dest,
         expectedSha256 = expectedSha256,
+        expectedSize = expectedSize,
         freeSpace = freeSpace,
         retryPauseMs = 10,
         allowInsecureLocalhostForTests = true,
@@ -88,14 +102,30 @@ class GgufDownloaderTest {
             val progress = ArrayList<Long>()
             val r = d.download({ done, _ -> progress += done })
             assertTrue(r.toString(), r is GgufDownloader.Result.Ok && !(r as GgufDownloader.Result.Ok).alreadyPresent)
-            assertTrue("model metadata probe must use GET, not HEAD: ${srv.requests}", srv.requests.none { it.startsWith("HEAD") })
-            assertTrue("expected a ranged GET metadata probe: ${srv.requests}", srv.requests.first().startsWith("GET") && "bytes=0-" in srv.requests.first())
+            assertTrue("model download must not use HEAD: ${srv.requests}", srv.requests.none { it.startsWith("HEAD") })
+            assertTrue("pinned size must skip the separate metadata probe: ${srv.requests}", srv.requests.none { "bytes=0-0" in it })
             assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
             assertTrue(progress.isNotEmpty() && progress.last() == body.size.toLong())
             val gets = srv.requests.count { it.startsWith("GET") }
             val again = downloader("${srv.base}/model.gguf", File(dir, "m.gguf")).download()
             assertTrue(again is GgufDownloader.Result.Ok && (again as GgufDownloader.Result.Ok).alreadyPresent)
             assertEquals(gets, srv.requests.count { it.startsWith("GET") })
+        } finally { srv.close() }
+    }
+
+    @Test fun retriesTemporaryFailuresDuringMetadataLookup() {
+        val srv = Server(body, sha(body), metadataFailuresRemaining = 2)
+        val dir = tmp()
+        try {
+            val r = downloader(
+                "${srv.base}/model.gguf",
+                File(dir, "m.gguf"),
+                expectedSize = null,
+            ).download()
+            assertTrue(r.toString(), r is GgufDownloader.Result.Ok)
+            val probes = srv.requests.filter { "bytes=0-0" in it }
+            assertEquals("metadata should be retried twice before succeeding: ${srv.requests}", 3, probes.size)
+            assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
         } finally { srv.close() }
     }
 
