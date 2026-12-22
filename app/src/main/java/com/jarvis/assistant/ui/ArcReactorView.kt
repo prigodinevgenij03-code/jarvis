@@ -31,7 +31,6 @@ class ArcReactorView @JvmOverloads constructor(
         set(value) {
             if (field == value) return
             field = value
-            paletteMode = null
             invalidate()
         }
 
@@ -55,7 +54,6 @@ class ArcReactorView @JvmOverloads constructor(
     private var shaderWidth = -1
     private var shaderHeight = -1
     private var shaderAccent = Color.TRANSPARENT
-    private var paletteMode: Mode? = null
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
