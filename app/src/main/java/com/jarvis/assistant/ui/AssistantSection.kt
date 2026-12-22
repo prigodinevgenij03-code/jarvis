@@ -9,6 +9,7 @@ import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.AiMode
@@ -117,14 +118,22 @@ object AssistantSection {
         val c = text.context
         val (line, label) = when {
             !rt.isSupported() -> c.getString(R.string.runtime_unsupported) to null
-            s.phase == EmbeddedRuntime.Phase.DOWNLOADING ->
-                (if (s.percent >= 0) c.getString(R.string.runtime_downloading_percent, s.percent, s.detail)
-                else c.getString(R.string.runtime_downloading, s.detail)) to c.getString(R.string.pause_download)
+            s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> {
+                val line = if (BuildConfig.BUNDLED_QWEN) {
+                    if (s.percent >= 0) c.getString(R.string.runtime_installing_percent, s.percent, s.detail)
+                    else c.getString(R.string.runtime_installing, s.detail)
+                } else {
+                    if (s.percent >= 0) c.getString(R.string.runtime_downloading_percent, s.percent, s.detail)
+                    else c.getString(R.string.runtime_downloading, s.detail)
+                }
+                line to c.getString(if (BuildConfig.BUNDLED_QWEN) R.string.stop_installation else R.string.pause_download)
+            }
             s.phase == EmbeddedRuntime.Phase.RUNNING -> c.getString(R.string.runtime_running) to null
             s.phase == EmbeddedRuntime.Phase.STARTING -> c.getString(R.string.runtime_starting) to null
             s.phase == EmbeddedRuntime.Phase.FAILED -> c.getString(R.string.runtime_failed, s.detail) to null
             rt.hasModel() -> c.getString(R.string.runtime_installed) to null
-            else -> (s.detail.ifBlank { c.getString(R.string.runtime_not_downloaded) }) to c.getString(R.string.download_embedded_model)
+            else -> (s.detail.ifBlank { c.getString(R.string.runtime_not_downloaded) }) to
+                c.getString(if (BuildConfig.BUNDLED_QWEN) R.string.install_embedded_model else R.string.download_embedded_model)
         }
         text.text = line
         button.visibility = if (label == null) View.GONE else View.VISIBLE
