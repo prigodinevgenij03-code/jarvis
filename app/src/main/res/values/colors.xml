@@ -1,7 +1,7 @@
 <resources>
     <color name="bg">#0B0B12</color>
     <color name="surface">#171722</color>
-    <color name="surface_high">#202033</color>
+    <color name="surface_high">#BD202033</color>
     <color name="glass_surface">#C21B1A2D</color>
     <color name="glass_border">#775E5A91</color>
     <color name="glass_highlight">#33FFFFFF</color>
@@ -10,7 +10,7 @@
     <color name="accent">#AAA6FF</color>
     <color name="on_accent">#11111B</color>
     <color name="accent_dim">#66AAA6FF</color>
-    <color name="accent_faint">#22AAA6FF</color>
+    <color name="accent_faint">#44AAA6FF</color>
     <color name="text">#F5F4FF</color>
     <color name="text_dim">#9695A8</color>
     <color name="ok">#75D9B0</color>
