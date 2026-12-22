@@ -140,7 +140,10 @@ class GgufDownloader(
         repeat(MAX_REDIRECTS) {
             val uri = runCatching { URI(current) }.getOrElse { throw IOException("Invalid model download URL") }
             val host = uri.host?.lowercase() ?: throw IOException("Model download URL has no host")
-            val trustedHttps = uri.scheme.equals("https", true) && trustedDownloadHost(host)
+            // The model source and its file-serving redirects must stay on standard HTTPS.
+            // A trusted hostname on an arbitrary port is not part of the pinned download origin.
+            val trustedHttps = uri.scheme.equals("https", true) &&
+                (uri.port == -1 || uri.port == 443) && trustedDownloadHost(host)
             val testLoopback = allowInsecureLocalhostForTests && uri.scheme.equals("http", true) &&
                 host in setOf("localhost", "127.0.0.1", "::1")
             if (uri.rawUserInfo != null || (!trustedHttps && !testLoopback)) {
