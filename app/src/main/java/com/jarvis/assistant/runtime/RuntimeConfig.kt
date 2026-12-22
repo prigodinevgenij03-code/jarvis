@@ -21,6 +21,10 @@ object RuntimeConfig {
     const val MODEL_SHA256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
 
     /** Four threads on an 8-core phone: the big cores do the work, the small ones keep the rest of the phone responsive. */
+    /** A preloaded APK can install its bundled model without a network request, even in Offline mode. */
+    fun shouldPrepareMissingModelAutomatically(offlineMode: Boolean, bundledModel: Boolean): Boolean =
+        !offlineMode || bundledModel
+
     fun threadsFor(cores: Int): Int = (cores / 2).coerceIn(2, 4)
 
     /**
