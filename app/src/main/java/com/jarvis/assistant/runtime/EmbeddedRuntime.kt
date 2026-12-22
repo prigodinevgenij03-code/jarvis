@@ -125,7 +125,12 @@ class EmbeddedRuntime private constructor(context: Context) {
     private fun downloadNow(allowMobileData: Boolean) {
         var lastReason = "Не удалось скачать локальную модель Qwen. Повторите попытку позже."
         for (url in RuntimeConfig.MODEL_URLS) {
-            val d = GgufDownloader(url, modelFile(), expectedSha256 = RuntimeConfig.MODEL_SHA256)
+            val d = GgufDownloader(
+                url,
+                modelFile(),
+                expectedSha256 = RuntimeConfig.MODEL_SHA256,
+                expectedSize = RuntimeConfig.MODEL_SIZE_BYTES,
+            )
             downloader = d
             var lastPct = -1
             var pausedForMeteredNetwork = false
@@ -181,8 +186,10 @@ class EmbeddedRuntime private constructor(context: Context) {
             "Контрольная сумма модели не совпала. Повторите загрузку."
         reason.contains("size", ignoreCase = true) ->
             "Скачанный файл модели имеет неверный размер."
-        reason.contains("reach", ignoreCase = true) || reason.contains("connection", ignoreCase = true) ->
-            "Не удалось подключиться к основному и резервному серверам загрузки модели. Проверьте интернет или VPN и повторите попытку."
+        reason.contains("reach", ignoreCase = true) || reason.contains("connection", ignoreCase = true) ||
+            reason.contains("timed out", ignoreCase = true) || reason.contains("timeout", ignoreCase = true) ||
+            reason.contains("unknownhost", ignoreCase = true) || reason.contains("unable to resolve", ignoreCase = true) ->
+            "Сервер модели не ответил после нескольких попыток. Незавершённая часть сохранена: проверьте соединение или VPN и нажмите «Скачать» ещё раз."
         else -> "Не удалось скачать локальную модель Qwen. Проверьте подключение и свободное место."
     }
 
