@@ -31,8 +31,8 @@ class GgufDownloader(
     /** Overrides what the server reports. */
     private val expectedSha256: String? = null,
     private val expectedSize: Long? = null,
-    // Android callers must inject StorageManager#getAllocatableBytes; the JVM-only fallback is not used by production.
-    private val freeSpace: () -> Long = { Long.MAX_VALUE },
+    // Fail closed unless the caller supplies a trustworthy storage estimate.
+    private val freeSpace: () -> Long = { 0L },
     private val connectTimeoutMs: Int = 25_000,
     private val readTimeoutMs: Int = 90_000,
     private val maxAttempts: Int = 7,
