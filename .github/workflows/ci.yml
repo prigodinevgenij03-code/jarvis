@@ -85,6 +85,9 @@ jobs:
           name: jarvis-preloaded-qwen-apk
           path: app/build/outputs/apk/preloaded/app-arm64-v8a-preloaded.apk
           if-no-files-found: error
+          # The APK is already a ZIP and the GGUF is intentionally stored uncompressed.
+          # Avoid recompressing more than 1 GB of model weights in the CI artifact.
+          compression-level: 0
           retention-days: 7
 
       - name: Upload test and lint reports
