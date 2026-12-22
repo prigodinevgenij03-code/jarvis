@@ -281,6 +281,11 @@
     <string name="task_step_action_failed">%1$s चरण पूरा नहीं हो सका।</string>
     <string name="task_step_app_opened">%1$s ऐप खोला गया।</string>
 
+    <string name="install_embedded_model">अंतर्निहित Qwen मॉडल इंस्टॉल करें</string>
+    <string name="runtime_installing_percent">अंतर्निहित मॉडल इंस्टॉल हो रहा है: %1$d%% (%2$s)</string>
+    <string name="runtime_installing">अंतर्निहित मॉडल इंस्टॉल हो रहा है… (%1$s)</string>
+    <string name="stop_installation">इंस्टॉलेशन रोकें</string>
+
     <string name="external_speech_disabled">बाहरी वाक्-पहचान बंद है। माइक्रोफ़ोन का ऑडियो Android की वाक्-पहचान सेवा को भेजने के लिए Assistant सेटिंग में इसे चालू करें, या अपना आदेश टाइप करें।</string>
     <string name="allow_external_speech">बाहरी वाक्-पहचान की अनुमति दें</string>
     <string name="allow_external_speech_hint">डिफ़ॉल्ट रूप से बंद। चालू करने पर, माइक्रोफ़ोन का ऑडियो आपकी चुनी हुई AI API से अलग Android की चुनी हुई वाक्-पहचान सेवा (अक्सर Google) को भेजा जाता है।</string>
