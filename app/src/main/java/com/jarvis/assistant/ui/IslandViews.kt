@@ -38,8 +38,8 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
     /** Called once per frame while the island is visible, to refresh live content. */
     var onFrame: (() -> Unit)? = null
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF2141420.toInt() }
-    private val glassRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x665B587A }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xC4141420.toInt() }
+    private val glassRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x886F68A8.toInt() }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shape = Path()
@@ -103,8 +103,18 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
         if (gradient == null || gradientFor != cx) {
             gradientFor = cx
             gradient = SweepGradient(cx, cy,
-                intArrayOf(0x00FFFFFF, 0x55FFFFFF, 0xFFFFFFFF.toInt(), 0x55FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF),
-                floatArrayOf(0f, 0.12f, 0.22f, 0.32f, 0.45f, 0.6f, 0.78f, 1f))
+                intArrayOf(
+                    0x00AAA6FF,
+                    0x77AAA6FF,
+                    0xFFE0DAFF.toInt(),
+                    0x668CE8FF,
+                    0x00AAA6FF,
+                    0x00AAA6FF,
+                    0x779B90FF.toInt(),
+                    0x00AAA6FF,
+                ),
+                floatArrayOf(0f, 0.12f, 0.22f, 0.32f, 0.45f, 0.6f, 0.78f, 1f),
+            )
         }
         val angle = (SystemClock.uptimeMillis() % 2400L) / 2400f * 360f
         matrix.setRotate(angle, cx, cy)
