@@ -147,6 +147,21 @@ class TaskIsland(private val service: AccessibilityService) {
         b.expOrb.mode = if (done) ArcReactorView.Mode.IDLE else orbMode
 
         val heard = partial?.invoke().orEmpty()
+        // Poll live transcript text only while listening; idle/working islands should not spin a frame loop.
+        if (mode == Mode.LISTENING && !speaking && partial != null) {
+            if (b.island.onFrame == null) {
+                var lastHeard = heard
+                b.island.onFrame = {
+                    val latest = partial?.invoke().orEmpty()
+                    if (latest != lastHeard) {
+                        lastHeard = latest
+                        main.post { if (ui === b && mode == Mode.LISTENING) render() }
+                    }
+                }
+            }
+        } else {
+            b.island.onFrame = null
+        }
         b.islandText.text = when {
             mode == Mode.LISTENING -> heard.ifEmpty { service.getString(R.string.island_listening) }
             status.isNotEmpty() -> status
@@ -275,12 +290,6 @@ class TaskIsland(private val service: AccessibilityService) {
         b.root.setOnTouchListener { _, e ->
             if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { collapse(); true } else false
         }
-        // Keep live content (what you're saying) fresh while listening.
-        var lastHeard = ""
-        b.island.onFrame = {
-            val heard = partial?.invoke().orEmpty()
-            if (heard != lastHeard) { lastHeard = heard; main.post { if (ui === b) render() } }
-        }
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -297,6 +306,13 @@ class TaskIsland(private val service: AccessibilityService) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
             title = "Jarvis task island"
+        }.apply {
+            // API 31+ can blur the app behind this translucent overlay.
+            // Android silently falls back to the alpha tint when cross-window blur is unavailable.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                setBlurBehindRadius((24 * density).toInt())
+            }
         }
         return try {
             wm.addView(b.root, p)
