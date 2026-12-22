@@ -51,7 +51,7 @@ class GgufDownloaderTest {
             val rangeHeader = headers["range"]
             if (rangeHeader == "bytes=0-0" && metadataFailuresRemaining > 0) {
                 metadataFailuresRemaining--
-                out.write("HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: 0\\r\\nConnection: close\\r\\n\\r\\n".toByteArray())
+                out.write("HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                 out.flush()
                 return
             }
@@ -165,7 +165,7 @@ class GgufDownloaderTest {
         val junk = ByteArray(300_000) { 7 }
         val srv = Server(junk, sha(junk)); val dir = tmp()
         try {
-            val r = downloader("${srv.base}/model.gguf", File(dir, "m.gguf"), expectedSha256 = sha(junk)).download()
+            val r = downloader("${srv.base}/model.gguf", File(dir, "m.gguf"), expectedSha256 = sha(junk), expectedSize = junk.size.toLong()).download()
             assertTrue(r.toString(), r is GgufDownloader.Result.Failed)
             assertFalse(File(dir, "m.gguf").exists())
         } finally { srv.close() }
