@@ -144,6 +144,10 @@ fun sha256File(file: File): String {
 val preparePreloadedQwen by tasks.registering {
     group = "distribution"
     description = "Downloads and verifies the pinned Qwen GGUF for the self-contained APK."
+    // Invalidate a cached model when its immutable revision or expected digest changes.
+    inputs.property("qwenRevision", qwenRevision)
+    inputs.property("qwenExpectedSize", qwenExpectedSize)
+    inputs.property("qwenExpectedSha256", qwenExpectedSha256)
     outputs.files(qwenAssetFile, qwenLicenseFile)
 
     doLast {
@@ -155,6 +159,12 @@ val preparePreloadedQwen by tasks.registering {
         if (!target.isFile || target.length() != qwenExpectedSize || sha256File(target) != qwenExpectedSha256) {
             val part = File(target.parentFile, "$qwenFileName.part")
             if (part.isFile && part.length() > qwenExpectedSize) part.delete()
+            // A previous runner may have left a full-length but corrupt partial file.
+            // Remove it now so this build retries from byte zero instead of failing once.
+            if (part.isFile && part.length() == qwenExpectedSize && sha256File(part) != qwenExpectedSha256) {
+                logger.warn("Cached Qwen partial file has the wrong checksum; restarting the download.")
+                part.delete()
+            }
             var attempt = 0
             var lastError: Exception? = null
             while (attempt < 8 && (!part.isFile || part.length() < qwenExpectedSize)) {
