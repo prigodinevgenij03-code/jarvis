@@ -55,8 +55,10 @@ android {
         }
         // Large, self-contained distribution. Build with: ./gradlew assemblePreloaded
         create("preloaded") {
-            initWith(getByName("release"))
-            matchingFallbacks += listOf("release")
+            // Installable self-contained debug-signed APK; no developer keystore is needed.
+            initWith(getByName("debug"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("debug")
             buildConfigField("boolean", "BUNDLED_QWEN", "true")
         }
     }
@@ -158,14 +160,15 @@ val preparePreloadedQwen by tasks.registering {
                 val offset = if (part.isFile) part.length() else 0L
                 var connection: HttpURLConnection? = null
                 try {
-                    connection = URI(qwenDownloadUrl).toURL().openConnection() as HttpURLConnection
-                    connection.instanceFollowRedirects = true
-                    connection.connectTimeout = 30_000
-                    connection.readTimeout = 120_000
-                    connection.setRequestProperty("User-Agent", "Jarvis-Android-Build")
-                    connection.setRequestProperty("Accept-Encoding", "identity")
-                    if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
-                    val code = connection.responseCode
+                    val conn = URI(qwenDownloadUrl).toURL().openConnection() as HttpURLConnection
+                    connection = conn
+                    conn.instanceFollowRedirects = true
+                    conn.connectTimeout = 30_000
+                    conn.readTimeout = 120_000
+                    conn.setRequestProperty("User-Agent", "Jarvis-Android-Build")
+                    conn.setRequestProperty("Accept-Encoding", "identity")
+                    if (offset > 0) conn.setRequestProperty("Range", "bytes=$offset-")
+                    val code = conn.responseCode
 
                     if (offset > 0 && code == HttpURLConnection.HTTP_OK) {
                         // This host ignored Range; restart from byte zero rather than append a duplicate body.
@@ -181,7 +184,7 @@ val preparePreloadedQwen by tasks.registering {
 
                     RandomAccessFile(part, "rw").use { output ->
                         output.seek(if (code == HttpURLConnection.HTTP_PARTIAL) offset else 0L)
-                        connection.inputStream.use { input ->
+                        conn.inputStream.use { input ->
                             val buffer = ByteArray(1024 * 1024)
                             while (true) {
                                 val count = input.read(buffer)
@@ -194,10 +197,10 @@ val preparePreloadedQwen by tasks.registering {
                         }
                     }
                     if (part.length() == qwenExpectedSize) break
-                    throw java.io.IOException("Qwen download ended at \${part.length()} of $qwenExpectedSize bytes.")
+                    throw java.io.IOException("Qwen download ended at ${part.length()} of $qwenExpectedSize bytes.")
                 } catch (e: Exception) {
                     lastError = e
-                    logger.warn("Qwen download attempt $attempt failed: \${e.message}")
+                    logger.warn("Qwen download attempt $attempt failed: ${e.message}")
                     if (attempt < 8) Thread.sleep(2_000L * attempt)
                 } finally {
                     connection?.disconnect()
@@ -227,7 +230,7 @@ val preparePreloadedQwen by tasks.registering {
             if (license.exists()) license.delete()
             if (!temporary.renameTo(license)) throw GradleException("Could not save Qwen license.")
         }
-        logger.lifecycle("Verified bundled Qwen model: \${target.length()} bytes, SHA-256 $qwenExpectedSha256")
+        logger.lifecycle("Verified bundled Qwen model: ${target.length()} bytes, SHA-256 $qwenExpectedSha256")
     }
 }
 
