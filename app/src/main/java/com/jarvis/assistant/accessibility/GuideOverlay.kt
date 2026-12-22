@@ -46,9 +46,10 @@ internal class GuideOverlay(private val service: AccessibilityService) {
             root.removeAllViews()
             root.addView(object : View(service) {
                 private val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+                private val box = RectF()
+                private val origin = IntArray(2)
                 override fun onDraw(canvas: Canvas) {
-                    val box = RectF(target ?: return)
-                    val origin = IntArray(2)
+                    box.set(target ?: return)
                     getLocationOnScreen(origin)
                     box.offset(-origin[0].toFloat(), -origin[1].toFloat())
                     box.inset(2 * density, 2 * density)
