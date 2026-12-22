@@ -154,6 +154,7 @@ val preparePreloadedQwen by tasks.registering {
 
         if (!target.isFile || target.length() != qwenExpectedSize || sha256File(target) != qwenExpectedSha256) {
             val part = File(target.parentFile, "$qwenFileName.part")
+            if (part.isFile && part.length() > qwenExpectedSize) part.delete()
             var attempt = 0
             var lastError: Exception? = null
             while (attempt < 8 && (!part.isFile || part.length() < qwenExpectedSize)) {
@@ -181,6 +182,18 @@ val preparePreloadedQwen by tasks.registering {
                     }
                     if (offset == 0L && code !in 200..299) {
                         throw GradleException("Qwen server returned HTTP $code.")
+                    }
+                    if (code == HttpURLConnection.HTTP_PARTIAL) {
+                        val match = Regex("""^bytes (\\d+)-(\\d+)/(\\d+)$""")
+                            .matchEntire(conn.getHeaderField("Content-Range").orEmpty())
+                            ?: throw GradleException("Qwen server returned an invalid Content-Range.")
+                        val rangeStart = match.groupValues[1].toLong()
+                        val rangeEnd = match.groupValues[2].toLong()
+                        val rangeTotal = match.groupValues[3].toLong()
+                        if (rangeStart != offset || rangeEnd < rangeStart ||
+                            rangeEnd >= qwenExpectedSize || rangeTotal != qwenExpectedSize) {
+                            throw GradleException("Qwen server resumed from the wrong byte offset.")
+                        }
                     }
 
                     RandomAccessFile(part, "rw").use { output ->
@@ -224,8 +237,19 @@ val preparePreloadedQwen by tasks.registering {
         if (!license.isFile || license.length() < 5_000L) {
             val licenseUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/$qwenRevision/LICENSE"
             val temporary = File(license.parentFile, "QWEN-APACHE-2.0.txt.part")
-            URI(licenseUrl).toURL().openStream().use { input ->
-                temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+            val licenseConnection = URI(licenseUrl).toURL().openConnection() as HttpURLConnection
+            try {
+                licenseConnection.connectTimeout = 30_000
+                licenseConnection.readTimeout = 45_000
+                licenseConnection.setRequestProperty("User-Agent", "Jarvis-Android-Build")
+                if (licenseConnection.responseCode !in 200..299) {
+                    throw GradleException("Qwen license server returned HTTP ${licenseConnection.responseCode}.")
+                }
+                licenseConnection.inputStream.use { input ->
+                    temporary.outputStream().buffered().use { output -> input.copyTo(output) }
+                }
+            } finally {
+                licenseConnection.disconnect()
             }
             if (temporary.length() < 5_000L) throw GradleException("Could not fetch the Qwen Apache 2.0 license.")
             if (license.exists()) license.delete()
