@@ -12,17 +12,14 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/stroke" />
-
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/nav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="10dp"
+        android:layout_marginBottom="8dp"
         android:background="@drawable/bg_navigation"
-        android:elevation="0dp"
+        android:elevation="10dp"
         app:itemActiveIndicatorStyle="@style/Jarvis.NavIndicator"
         app:itemIconTint="@color/nav_item"
         app:itemTextColor="@color/nav_item"
