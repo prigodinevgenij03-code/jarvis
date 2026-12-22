@@ -1,3 +1,4 @@
+import java.io.IOException
 import java.net.URI
 import java.net.HttpURLConnection
 import java.io.RandomAccessFile
@@ -262,7 +263,7 @@ val preparePreloadedQwen by tasks.registering {
                         }
                     }
                     if (part.length() == qwenExpectedSize) break
-                    throw java.io.IOException("Qwen download ended at ${part.length()} of $qwenExpectedSize bytes.")
+                    throw IOException("Qwen download ended at ${part.length()} of $qwenExpectedSize bytes.")
                 } catch (e: Exception) {
                     lastError = e
                     logger.warn("Qwen download attempt $attempt failed: ${e.message}")
