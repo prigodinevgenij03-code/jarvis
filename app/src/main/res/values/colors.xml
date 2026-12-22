@@ -2,6 +2,8 @@
     <color name="bg">#0B0B12</color>
     <color name="surface">#171722</color>
     <color name="surface_high">#202033</color>
+    <color name="glass_surface">#D91B1A2D</color>
+    <color name="glass_border">#665E5A91</color>
     <color name="stroke">#39394D</color>
     <color name="accent">#AAA6FF</color>
     <color name="on_accent">#11111B</color>
