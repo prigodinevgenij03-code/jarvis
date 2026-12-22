@@ -21,7 +21,7 @@ object SensitiveActions {
 
     /** True for a search box (by its id, hint or label), where Enter only searches. */
     fun isSearchField(node: android.view.accessibility.AccessibilityNodeInfo): Boolean {
-        val hint = if (android.os.Build.VERSION.SDK_INT >= 26) node.hintText?.toString().orEmpty() else ""
+        val hint = node.hintText?.toString().orEmpty()
         val words = listOf(node.viewIdResourceName.orEmpty(), hint, node.contentDescription?.toString().orEmpty())
         return words.any { looksLikeSearch(it) }
     }
