@@ -1,6 +1,7 @@
 package com.jarvis.assistant.ui
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
@@ -282,6 +283,7 @@ class TaskIsland(private val service: AccessibilityService) {
 
     // ---- Window ----
 
+    @SuppressLint("ClickableViewAccessibility") // Handles ACTION_OUTSIDE only; child controls own normal click actions.
     private fun create(): ViewIslandBinding? {
         // Inflate with the app's theme: the service context has none.
         val b = ViewIslandBinding.inflate(LayoutInflater.from(ContextThemeWrapper(service, R.style.Theme_Jarvis)))
@@ -345,10 +347,9 @@ class TaskIsland(private val service: AccessibilityService) {
                     ).top
                 }
             }
-            if (top <= 0) {
-                val id = res.getIdentifier("status_bar_height", "dimen", "android")
-                top = if (id > 0) res.getDimensionPixelSize(id) else (24 * res.displayMetrics.density).toInt()
-            }
+            // The accessibility overlay context has no window insets before Android 11.
+            // Use a conservative status-bar fallback instead of reflecting a private platform resource.
+            if (top <= 0) top = (24 * res.displayMetrics.density).toInt()
             return top + gap
         }
     }
