@@ -45,6 +45,7 @@ import com.jarvis.assistant.persona.DailyGreeting
 import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
 import com.jarvis.assistant.persona.ReplyLanguage
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.runtime.EmbeddedRuntime
 import com.jarvis.assistant.runtime.ModelDownloadService
 import com.jarvis.assistant.tasks.Interrupt
@@ -273,8 +274,10 @@ class JarvisService : Service() {
         runtime.onStatus = { s -> main.post { onRuntimeStatus(s) } }
         // The on-device model (about 1 GB) is fetched in the background only when it is the only brain Jarvis has. With
         // a cloud model saved it is a fallback, downloaded from Settings when wanted.
-        if (runtime.isSupported() && settings.aiMode != AiMode.OFFLINE && !aiRouter.hasCloudModel()) {
-            // Run first-time Qwen download/extraction as its own foreground service with progress and a bounded wake lock.
+        val shouldPrepareForOnline = settings.aiMode != AiMode.OFFLINE && !aiRouter.hasCloudModel()
+        val shouldInstallBundledOffline = settings.aiMode == AiMode.OFFLINE && BuildConfig.BUNDLED_QWEN
+        if (runtime.isSupported() && (shouldPrepareForOnline || shouldInstallBundledOffline)) {
+            // Keep first-time Qwen download/extraction alive with progress and a bounded wake lock.
             ModelDownloadService.start(this, settings.downloadModelOnMobile)
         }
     }
@@ -282,7 +285,7 @@ class JarvisService : Service() {
     private fun onRuntimeStatus(s: EmbeddedRuntime.Status) {
         if (destroyed || state != State.IDLE) return
         when (s.phase) {
-            EmbeddedRuntime.Phase.DOWNLOADING -> update("Скачиваю локальную модель… ${if (s.percent >= 0) "${s.percent}%" else s.detail}")
+            EmbeddedRuntime.Phase.DOWNLOADING -> update(if (s.percent >= 0) "${s.detail} · ${s.percent}%" else s.detail)
             EmbeddedRuntime.Phase.FAILED, EmbeddedRuntime.Phase.NO_MODEL -> if (s.detail.isNotBlank()) update(s.detail)
             EmbeddedRuntime.Phase.STOPPED -> if (runtime.hasModel()) update("Локальная модель готова. Скажите «${settings.wakePromptPhrase}»")
             else -> Unit
