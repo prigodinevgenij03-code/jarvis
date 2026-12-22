@@ -61,6 +61,9 @@ class EmbeddedRuntime private constructor(context: Context) {
     @Volatile private var crashes = 0
     @Volatile private var downloader: GgufDownloader? = null
 
+    /** True while the model transfer is active; used by the foreground download service. */
+    val isDownloadRunning: Boolean get() = downloadRunning.get()
+
     @Volatile var status: Status = Status(if (binary() == null) Phase.NO_BINARY else if (hasModel()) Phase.STOPPED else Phase.NO_MODEL)
         private set
 
