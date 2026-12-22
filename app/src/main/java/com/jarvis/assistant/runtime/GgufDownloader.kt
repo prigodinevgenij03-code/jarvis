@@ -183,7 +183,8 @@ class GgufDownloader(
 
     private fun trustedDownloadHost(host: String): Boolean =
         host == "huggingface.co" || host.endsWith(".huggingface.co") ||
-            host == "xethub.hf.co" || host.endsWith(".xethub.hf.co")
+            host == "xethub.hf.co" || host.endsWith(".xethub.hf.co") ||
+            host == "hf-mirror.com" || host.endsWith(".hf-mirror.com")
 
     /** Returns false if cancelled. Throws IOException when the connection drops. */
     private fun fetchInto(target: File, total: Long, onProgress: (Long, Long) -> Unit): Boolean {
