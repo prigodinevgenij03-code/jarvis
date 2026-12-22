@@ -10,13 +10,14 @@ object RuntimeConfig {
     const val BUILTIN_PROFILE_ID = "builtin-on-device-qwen"
 
     /**
-     * Independent download routes for the same immutable official model revision.
-     * The checksum below is pinned separately, so a mirror can never replace the model silently.
+     * Official model file at an immutable repository revision.
+     * Size is pinned so the app can skip a fragile preliminary metadata request.
+     * SHA-256 is checked over the complete file before it is installed.
      */
     val MODEL_URLS = listOf(
-        "https://hf-mirror.com/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf",
         "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf",
     )
+    const val MODEL_SIZE_BYTES = 1_117_320_736L
     const val MODEL_SHA256 = "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
 
     /** Four threads on an 8-core phone: the big cores do the work, the small ones keep the rest of the phone responsive. */
