@@ -1,5 +1,6 @@
 package com.jarvis.assistant
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
@@ -86,6 +87,8 @@ data class ProviderConfig(
     internal val runtimeClient: OkHttpClient? = null,
 )
 
+// These synchronous commits are intentional: encrypted migrations and legacy-key deletion must finish before return.
+@SuppressLint("ApplySharedPref")
 class Settings(context: Context) {
     private val prefsContext = context.applicationContext
     private val prefs = prefsContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
@@ -363,10 +366,15 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("local_autostart", false)
         set(v) = prefs.edit().putBoolean("local_autostart", v).apply()
 
-    /** Script installed by termux/install-termux.sh. Must be an absolute path inside Termux. */
+    /** Script installed by termux/install-termux.sh. Resolve Termux's private data directory at runtime. */
     var termuxScriptPath: String
-        get() = prefs.getString("termux_script", DEFAULT_TERMUX_SCRIPT) ?: DEFAULT_TERMUX_SCRIPT
-        set(v) = prefs.edit().putString("termux_script", v.ifBlank { DEFAULT_TERMUX_SCRIPT }).apply()
+        get() = prefs.getString("termux_script", null) ?: defaultTermuxScript()
+        set(v) = prefs.edit().putString("termux_script", v.ifBlank { defaultTermuxScript() }).apply()
+
+    private fun defaultTermuxScript(): String = runCatching {
+        val info = prefsContext.packageManager.getApplicationInfo("com.termux", 0)
+        java.io.File(info.dataDir, "files/home/.jarvis/start-llama.sh").absolutePath
+    }.getOrDefault("")
 
     /** Local date (yyyy-MM-dd) of the last daily greeting. Kept across restarts so Jarvis greets once per day. */
     var lastGreetingDate: String?
@@ -413,7 +421,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean("model_download_mobile", v).apply()
 
     companion object {
-        const val DEFAULT_TERMUX_SCRIPT = "/data/data/com.termux/files/home/.jarvis/start-llama.sh"
+        // Termux paths are resolved through PackageManager instead of assuming a fixed Android data directory.
     }
 }
 
