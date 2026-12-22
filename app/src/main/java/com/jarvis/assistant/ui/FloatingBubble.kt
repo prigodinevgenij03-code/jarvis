@@ -208,7 +208,40 @@ class FloatingBubble(private val service: AccessibilityService) {
         var mode: Phase = Phase.IDLE
             set(value) { if (field != value) { field = value; invalidate() } }
 
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // Shaders are normalized and cached once. Creating gradients inside onDraw caused
+        // repeated native allocations while the bubble was visible over other apps.
+        private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                0f, 0f, 1f,
+                intArrayOf(0x55000000, 0x00000000),
+                floatArrayOf(0.6f, 1f),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        private val activeSpherePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                -1f, -1f, 1f, 1f,
+                Color.rgb(214, 150, 255),
+                Color.rgb(78, 108, 255),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        private val offSpherePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                -1f, -1f, 1f, 1f,
+                Color.rgb(150, 150, 158),
+                Color.rgb(84, 84, 92),
+                Shader.TileMode.CLAMP,
+            )
+        }
+        private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(
+                -0.35f, -0.4f, 0.7f,
+                intArrayOf(0x99FFFFFF.toInt(), 0x00FFFFFF),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+        }
         private val halo = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val start = SystemClock.uptimeMillis()
 
@@ -222,20 +255,20 @@ class FloatingBubble(private val service: AccessibilityService) {
             val r = full * (0.72f + 0.05f * pulse)
             val off = mode == Phase.OFF
 
-            // Shadow, so it stands out on light and dark wallpapers alike.
-            paint.shader = RadialGradient(cx, cy + r * 0.12f, r * 1.3f, intArrayOf(0x55000000, 0x00000000), floatArrayOf(0.6f, 1f), Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy + r * 0.12f, r * 1.3f, paint)
+            // Shadow. A normalized canvas transform preserves the original radial falloff.
+            canvas.save()
+            canvas.translate(cx, cy + r * 0.12f)
+            canvas.scale(r * 1.3f, r * 1.3f)
+            canvas.drawCircle(0f, 0f, 1f, shadowPaint)
+            canvas.restore()
 
-            // The sphere: violet top-left to blue bottom-right.
-            val a = if (off) Color.rgb(150, 150, 158) else Color.rgb(214, 150, 255)
-            val b = if (off) Color.rgb(84, 84, 92) else Color.rgb(78, 108, 255)
-            paint.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, a, b, Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy, r, paint)
-
-            // Gloss highlight.
-            paint.shader = RadialGradient(cx - r * 0.35f, cy - r * 0.4f, r * 0.7f, intArrayOf(0x99FFFFFF.toInt(), 0x00FFFFFF), null, Shader.TileMode.CLAMP)
-            canvas.drawCircle(cx, cy, r, paint)
-            paint.shader = null
+            // The sphere and its gloss use cached normalized shaders: no per-frame allocation.
+            canvas.save()
+            canvas.translate(cx, cy)
+            canvas.scale(r, r)
+            canvas.drawCircle(0f, 0f, 1f, if (off) offSpherePaint else activeSpherePaint)
+            canvas.drawCircle(0f, 0f, 1f, glossPaint)
+            canvas.restore()
 
             if (listening) {
                 halo.strokeWidth = full * 0.06f
