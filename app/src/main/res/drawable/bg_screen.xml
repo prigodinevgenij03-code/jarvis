@@ -14,8 +14,8 @@
             <gradient
                 android:type="radial"
                 android:gradientRadius="480dp"
-                android:centerX="50%"
-                android:centerY="30%"
+                android:centerX="0.5"
+                android:centerY="0.3"
                 android:startColor="#1D7567D6"
                 android:endColor="#00000000" />
         </shape>
@@ -25,8 +25,8 @@
             <gradient
                 android:type="radial"
                 android:gradientRadius="560dp"
-                android:centerX="100%"
-                android:centerY="100%"
+                android:centerX="1.0"
+                android:centerY="1.0"
                 android:startColor="#122D68A8"
                 android:endColor="#00000000" />
         </shape>
