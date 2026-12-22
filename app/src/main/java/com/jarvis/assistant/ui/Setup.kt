@@ -15,7 +15,6 @@ import android.os.PowerManager
 import android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
-import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 import android.provider.Settings.Secure
 import android.view.LayoutInflater
 import android.view.View
@@ -79,7 +78,6 @@ object Setup {
             Item.BACKGROUND -> {
                 // Some phones block the direct prompt; fall back to the battery list, then the app's own page.
                 val attempts = listOf(
-                    Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${activity.packageName}")),
                     Intent(ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
                     Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")),
                 )
