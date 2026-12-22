@@ -285,4 +285,10 @@
     <string name="task_step_stopped">Задача остановлена.</string>
     <string name="task_step_action_failed">Не удалось выполнить действие: %1$s.</string>
     <string name="task_step_app_opened">Открыто приложение: %1$s.</string>
+
+    <string name="install_embedded_model">Установить встроенную модель Qwen</string>
+    <string name="runtime_installing_percent">Установка встроенной модели: %1$d%% (%2$s)</string>
+    <string name="runtime_installing">Установка встроенной модели… (%1$s)</string>
+    <string name="stop_installation">Остановить установку</string>
+
 </resources>
