@@ -48,7 +48,7 @@ class ModelsFragment : Fragment() {
             val isPrimary = profile.id == primaryId
             row.name.text = profile.name
             row.badge.text = profile.name.firstOrNull()?.uppercase() ?: "?"
-            row.detail.text = "${profile.preset.label} · ${profile.model}"
+            row.detail.text = getString(R.string.model_detail, profile.preset.label, profile.model)
             row.primaryTag.visibility = if (isPrimary) View.VISIBLE else View.GONE
             row.star.setIconResource(if (isPrimary) R.drawable.ic_star else R.drawable.ic_star_outline)
             row.star.contentDescription = getString(if (isPrimary) R.string.primary_model else R.string.make_primary)
