@@ -10,6 +10,16 @@ import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /**
+ * Hugging Face serves model bytes from huggingface.co and its official hf.co CDN/storage hosts.
+ * Only these HTTPS host suffixes are trusted; transport and port are checked separately.
+ */
+internal fun isTrustedModelDownloadHost(host: String): Boolean {
+    val normalized = host.lowercase()
+    return normalized == "huggingface.co" || normalized.endsWith(".huggingface.co") ||
+        normalized == "hf.co" || normalized.endsWith(".hf.co")
+}
+
+/**
  * Downloads one large model file (a GGUF) safely: checks free storage first, resumes an interrupted download from
  * where it stopped, follows only trusted HTTPS redirects, and requires an independently pinned SHA-256 plus a GGUF
  * header before the file is put in place. Server-supplied ETags are not trusted as integrity hashes.
@@ -209,9 +219,7 @@ class GgufDownloader(
         }
     }
 
-    private fun trustedDownloadHost(host: String): Boolean =
-        host == "huggingface.co" || host.endsWith(".huggingface.co") ||
-            host == "xethub.hf.co" || host.endsWith(".xethub.hf.co")
+    private fun trustedDownloadHost(host: String): Boolean = isTrustedModelDownloadHost(host)
 
     /** Returns false if cancelled. Throws IOException when the connection drops. */
     private fun fetchInto(target: File, total: Long, onProgress: (Long, Long) -> Unit): Boolean {
