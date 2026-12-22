@@ -18,6 +18,7 @@ import com.jarvis.assistant.ai.ServerHealth
 import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.runtime.ModelDownloadService
 
 /** The "Assistant" card on the Settings page: AI mode, voice language, safety and memory switches, on-phone model status. */
 object AssistantSection {
@@ -92,7 +93,7 @@ object AssistantSection {
         val runtime = EmbeddedRuntime.get(context)
         runtimeButton.setOnClickListener {
             if (runtime.status.phase == EmbeddedRuntime.Phase.DOWNLOADING) runtime.cancelDownload()
-            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile) // respect the explicit mobile-data preference
+            else ModelDownloadService.start(context, settings.downloadModelOnMobile)
             view.postDelayed({ showRuntime(runtime, runtimeStatus, runtimeButton) }, 600)
         }
         // While this page is open, keep the download/runtime line up to date.
