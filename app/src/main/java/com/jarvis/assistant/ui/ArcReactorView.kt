@@ -5,7 +5,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
+import android.graphics.Matrix
 import android.util.AttributeSet
 import android.view.View
 import kotlin.math.max
@@ -48,6 +51,18 @@ class ArcReactorView @JvmOverloads constructor(
     private val auraPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val specularPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val specularBounds = RectF()
+    private val rimMatrix = Matrix()
+    private var rimGradient: SweepGradient? = null
+    private var rimGradientAccent = Color.TRANSPARENT
 
     private val startTime = System.currentTimeMillis()
     private var auraShader: RadialGradient? = null
@@ -96,7 +111,9 @@ class ArcReactorView @JvmOverloads constructor(
 
         canvas.save()
         canvas.scale(breathe, breathe, cx, cy)
-        drawParticleGlobe(canvas, cx, cy, edge * 0.91f, spin, pitch, t, colors)
+        val globeRadius = edge * 0.91f
+        drawParticleGlobe(canvas, cx, cy, globeRadius, spin, pitch, t, colors)
+        drawGlassRim(canvas, cx, cy, globeRadius, t, colors)
         canvas.restore()
 
         if (animate && isAttachedToWindow && visibility == VISIBLE) {
@@ -159,7 +176,7 @@ class ArcReactorView @JvmOverloads constructor(
             }
             val dotRadius = max(
                 0.55f,
-                radius * if (isPolar) 0.0125f else (0.0063f + front * 0.0031f),
+                radius * if (isPolar) 0.0125f else (0.0071f + front * 0.0035f),
             )
 
             // A small number of points get a faint halo; most remain crisp, glass-like specks.
@@ -175,6 +192,68 @@ class ArcReactorView @JvmOverloads constructor(
         }
         particlePaint.alpha = 255
         haloPaint.alpha = 255
+    }
+
+    /**
+     * A very thin translucent shell edge and a moving specular glint make the particle cloud
+     * read as glass without filling the globe with an opaque disc.
+     */
+    private fun drawGlassRim(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        time: Float,
+        colors: Palette,
+    ) {
+        if (rimGradient == null || rimGradientAccent != colors.accent) {
+            rimGradientAccent = colors.accent
+            rimGradient = SweepGradient(
+                cx,
+                cy,
+                intArrayOf(
+                    Color.TRANSPARENT,
+                    withAlpha(colors.accent, 38),
+                    withAlpha(colors.light, 118),
+                    withAlpha(colors.spark, 58),
+                    withAlpha(colors.accent, 26),
+                    Color.TRANSPARENT,
+                ),
+                floatArrayOf(0f, 0.16f, 0.25f, 0.34f, 0.72f, 1f),
+            )
+        }
+        rimMatrix.setRotate(time * 3.2f, cx, cy)
+        rimGradient?.setLocalMatrix(rimMatrix)
+        rimPaint.shader = rimGradient
+        rimPaint.alpha = when (mode) {
+            Mode.OFF -> 48
+            Mode.IDLE -> 62
+            Mode.LISTENING -> 88
+            Mode.WORKING -> 78
+        }
+        rimPaint.strokeWidth = max(0.8f, radius * 0.009f)
+        canvas.drawCircle(cx, cy, radius * 0.985f, rimPaint)
+
+        specularBounds.set(
+            cx - radius * 0.76f,
+            cy - radius * 0.78f,
+            cx + radius * 0.76f,
+            cy + radius * 0.78f,
+        )
+        specularPaint.color = colors.spark
+        specularPaint.alpha = when (mode) {
+            Mode.OFF -> 54
+            Mode.IDLE -> 72
+            Mode.LISTENING -> 112
+            Mode.WORKING -> 96
+        }
+        specularPaint.strokeWidth = max(1f, radius * 0.014f)
+        canvas.drawArc(specularBounds, 218f + (time * 2.2f) % 18f, 46f, false, specularPaint)
+        specularPaint.alpha = (specularPaint.alpha * 0.42f).toInt()
+        specularPaint.strokeWidth = max(0.7f, radius * 0.006f)
+        canvas.drawArc(specularBounds, 232f + (time * 2.2f) % 18f, 27f, false, specularPaint)
+        rimPaint.alpha = 255
+        specularPaint.alpha = 255
     }
 
     private fun ensureAura(cx: Float, cy: Float, edge: Float, deep: Int, accent: Int) {
@@ -229,9 +308,12 @@ class ArcReactorView @JvmOverloads constructor(
             val goldenAngle = Math.PI * (3.0 - kotlin.math.sqrt(5.0))
 
             for (i in 0 until SPHERE_PARTICLES) {
-                val y = 1.0 - (i.toDouble() / (SPHERE_PARTICLES - 1)) * 2.0
+                // A tiny deterministic perturbation breaks the visible Fibonacci rows while
+                // keeping the point cloud evenly covered and perfectly repeatable in tests.
+                val baseY = 1.0 - (i.toDouble() / (SPHERE_PARTICLES - 1)) * 2.0
+                val y = (baseY + sin(i * 7.31) * 0.0075).coerceIn(-1.0, 1.0)
                 val ring = sqrt(1.0 - y * y)
-                val theta = goldenAngle * i
+                val theta = goldenAngle * i + sin(i * 5.17) * 0.035
                 points[i * 3] = (kotlin.math.cos(theta) * ring).toFloat()
                 points[i * 3 + 1] = y.toFloat()
                 points[i * 3 + 2] = (kotlin.math.sin(theta) * ring).toFloat()
