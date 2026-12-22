@@ -56,9 +56,10 @@ android {
         // Large, self-contained distribution. Build with: ./gradlew assemblePreloaded
         create("preloaded") {
             // Installable self-contained debug-signed APK; no developer keystore is needed.
-            initWith(getByName("debug"))
+            initWith(getByName("release"))
+            // Use the local debug key so this large APK is directly installable without release secrets.
             signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += listOf("debug")
+            matchingFallbacks += listOf("release")
             buildConfigField("boolean", "BUNDLED_QWEN", "true")
         }
     }
