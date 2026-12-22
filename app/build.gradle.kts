@@ -128,6 +128,53 @@ val qwenAssets = layout.buildDirectory.dir("generated/preloaded/assets")
 val qwenAssetFile = qwenAssets.map { it.file("models/$qwenFileName") }
 val qwenLicenseFile = qwenAssets.map { it.file("licenses/QWEN-APACHE-2.0.txt") }
 
+private fun openTrustedQwenConnection(
+    initialUrl: String,
+    rangeFrom: Long? = null,
+    readTimeoutMs: Int = 120_000,
+): HttpURLConnection {
+    var current = URI(initialUrl)
+    repeat(6) {
+        val host = current.host?.lowercase()
+            ?: throw GradleException("Qwen server redirect has no hostname.")
+        val trustedHost = host == "huggingface.co" || host.endsWith(".huggingface.co") ||
+            host == "xethub.hf.co" || host.endsWith(".xethub.hf.co")
+        if (!current.scheme.equals("https", ignoreCase = true) ||
+            current.rawUserInfo != null || (current.port != -1 && current.port != 443) || !trustedHost) {
+            throw GradleException("Refusing an untrusted Qwen download redirect.")
+        }
+
+        val connection = current.toURL().openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = false
+        connection.connectTimeout = 30_000
+        connection.readTimeout = readTimeoutMs
+        connection.setRequestProperty("User-Agent", "Jarvis-Android-Build")
+        connection.setRequestProperty("Accept-Encoding", "identity")
+        if (rangeFrom != null && rangeFrom > 0) {
+            connection.setRequestProperty("Range", "bytes=$rangeFrom-")
+        }
+
+        val code = connection.responseCode
+        if (code in setOf(301, 302, 303, 307, 308)) {
+            val location = connection.getHeaderField("Location")
+                ?: throw GradleException("Qwen server returned a redirect without a location.")
+            connection.disconnect()
+            current = try {
+                current.resolve(location)
+            } catch (error: Exception) {
+                throw GradleException("Qwen server returned an invalid redirect URL.", error)
+            }
+            return@repeat
+        }
+        if (code !in 200..299) {
+            connection.disconnect()
+            throw GradleException("Qwen server returned HTTP $code.")
+        }
+        return connection
+    }
+    throw GradleException("Qwen server exceeded the redirect limit.")
+}
+
 fun sha256File(file: File): String {
     val digest = MessageDigest.getInstance("SHA-256")
     file.inputStream().buffered().use { input ->
@@ -172,14 +219,8 @@ val preparePreloadedQwen by tasks.registering {
                 val offset = if (part.isFile) part.length() else 0L
                 var connection: HttpURLConnection? = null
                 try {
-                    val conn = URI(qwenDownloadUrl).toURL().openConnection() as HttpURLConnection
+                    val conn = openTrustedQwenConnection(qwenDownloadUrl, offset.takeIf { it > 0 })
                     connection = conn
-                    conn.instanceFollowRedirects = true
-                    conn.connectTimeout = 30_000
-                    conn.readTimeout = 120_000
-                    conn.setRequestProperty("User-Agent", "Jarvis-Android-Build")
-                    conn.setRequestProperty("Accept-Encoding", "identity")
-                    if (offset > 0) conn.setRequestProperty("Range", "bytes=$offset-")
                     val code = conn.responseCode
 
                     if (offset > 0 && code == HttpURLConnection.HTTP_OK) {
@@ -247,14 +288,8 @@ val preparePreloadedQwen by tasks.registering {
         if (!license.isFile || license.length() < 5_000L) {
             val licenseUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/$qwenRevision/LICENSE"
             val temporary = File(license.parentFile, "QWEN-APACHE-2.0.txt.part")
-            val licenseConnection = URI(licenseUrl).toURL().openConnection() as HttpURLConnection
+            val licenseConnection = openTrustedQwenConnection(licenseUrl, readTimeoutMs = 45_000)
             try {
-                licenseConnection.connectTimeout = 30_000
-                licenseConnection.readTimeout = 45_000
-                licenseConnection.setRequestProperty("User-Agent", "Jarvis-Android-Build")
-                if (licenseConnection.responseCode !in 200..299) {
-                    throw GradleException("Qwen license server returned HTTP ${licenseConnection.responseCode}.")
-                }
                 licenseConnection.inputStream.use { input ->
                     temporary.outputStream().buffered().use { output -> input.copyTo(output) }
                 }
