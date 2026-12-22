@@ -1,5 +1,6 @@
 package com.jarvis.assistant.runtime
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
@@ -99,6 +100,12 @@ class EmbeddedRuntime private constructor(context: Context) {
         lastUse = SystemClock.elapsedRealtime()
     }
 
+    @SuppressLint("UsableSpace")
+    private fun allocatableSpace(directory: File): Long = runCatching {
+        val storage = app.getSystemService(android.os.storage.StorageManager::class.java)
+        storage.getAllocatableBytes(storage.getUuidForPath(directory))
+    }.getOrElse { directory.usableSpace }
+
     // ---- model download ----
 
     /**
@@ -157,7 +164,7 @@ class EmbeddedRuntime private constructor(context: Context) {
             return
         }
         val requiredSpace = RuntimeConfig.MODEL_SIZE_BYTES + 128L * 1024L * 1024L
-        val availableSpace = target.parentFile?.usableSpace ?: 0L
+        val availableSpace = allocatableSpace(target.parentFile ?: app.filesDir)
         if (availableSpace < requiredSpace) {
             val missingMb = ((requiredSpace - availableSpace + 1024L * 1024L - 1) / (1024L * 1024L)).coerceAtLeast(1L)
             set(Status(Phase.NO_MODEL, "Недостаточно места для встроенной Qwen. Освободите ещё не менее $missingMb МБ."))
@@ -439,6 +446,8 @@ class EmbeddedRuntime private constructor(context: Context) {
         private const val START_WAIT_MS = 45_000L
         private const val CHECK_EVERY_MS = 15_000L
 
+        // The instance retains applicationContext only, never an Activity or Service context.
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: EmbeddedRuntime? = null
 
         fun get(context: Context): EmbeddedRuntime =
