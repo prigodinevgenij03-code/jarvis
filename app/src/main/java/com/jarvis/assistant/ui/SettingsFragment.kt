@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import java.text.NumberFormat
 import androidx.core.widget.doAfterTextChanged
 import com.jarvis.assistant.ai.Endpoints
 import androidx.fragment.app.Fragment
@@ -82,7 +83,7 @@ class SettingsFragment : Fragment() {
         // About you
         ui.notes.setText(settings.personalNotes)
         ui.appTips.setText(settings.appTips)
-        ui.maxSteps.setText(settings.maxSteps.toString())
+        ui.maxSteps.setText(NumberFormat.getIntegerInstance().format(settings.maxSteps))
         ui.islandSwitch.isChecked = settings.showIsland
         ui.islandSwitch.setOnCheckedChangeListener { _, v -> settings.showIsland = v }
         ui.bubbleSwitch.isChecked = settings.showBubble
