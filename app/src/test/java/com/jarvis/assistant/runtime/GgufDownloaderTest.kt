@@ -96,6 +96,27 @@ class GgufDownloaderTest {
         allowInsecureLocalhostForTests = true,
     )
 
+    @Test fun acceptsOfficialHuggingFaceCdnSuffixesButRejectsLookalikes() {
+        listOf(
+            "huggingface.co",
+            "models.huggingface.co",
+            "cdn-lfs-us-1.hf.co",
+            "us.aws.cdn.hf.co",
+            "cas-server.xethub.hf.co",
+            "transfer.xethub-eu.hf.co",
+        ).forEach { host ->
+            assertTrue("$host must be a trusted Hugging Face model host", isTrustedModelDownloadHost(host))
+        }
+        listOf(
+            "example.com",
+            "hf.co.attacker.example",
+            "huggingface.co.attacker.example",
+            "evil-hf.co",
+        ).forEach { host ->
+            assertFalse("$host must not be trusted", isTrustedModelDownloadHost(host))
+        }
+    }
+
     @Test fun downloadsVerifiesAndNeverDownloadsTwice() {
         val srv = Server(body, sha(body)); val dir = tmp()
         try {
