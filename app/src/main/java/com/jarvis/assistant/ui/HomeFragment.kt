@@ -74,9 +74,12 @@ class HomeFragment : Fragment() {
     override fun onPause() {
         super.onPause()
         JarvisService.statusListener = null
+        // Stop the particle animation while the app is in the background.
+        _ui?.reactor?.animate = false
     }
 
     override fun onDestroyView() {
+        _ui?.reactor?.animate = false
         super.onDestroyView()
         _ui = null
     }
