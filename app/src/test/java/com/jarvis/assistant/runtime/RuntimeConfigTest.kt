@@ -25,6 +25,12 @@ class RuntimeConfigTest {
         assertEquals("6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e", RuntimeConfig.MODEL_SHA256)
     }
 
+    @Test fun bundledModelCanBePreparedWithoutNetworkInOfflineMode() {
+        assertTrue(RuntimeConfig.shouldPrepareMissingModelAutomatically(offlineMode = true, bundledModel = true))
+        assertFalse(RuntimeConfig.shouldPrepareMissingModelAutomatically(offlineMode = true, bundledModel = false))
+        assertTrue(RuntimeConfig.shouldPrepareMissingModelAutomatically(offlineMode = false, bundledModel = false))
+    }
+
     @Test fun threadsFollowTheCoreCount() {
         assertEquals(4, RuntimeConfig.threadsFor(8))
         assertEquals(3, RuntimeConfig.threadsFor(6))
