@@ -46,6 +46,7 @@ import com.jarvis.assistant.persona.GreetingStore
 import com.jarvis.assistant.persona.Persona
 import com.jarvis.assistant.persona.ReplyLanguage
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.runtime.ModelDownloadService
 import com.jarvis.assistant.tasks.Interrupt
 import com.jarvis.assistant.tasks.TaskHistory
 import com.jarvis.assistant.tasks.TaskBoard
@@ -273,7 +274,8 @@ class JarvisService : Service() {
         // The on-device model (about 1 GB) is fetched in the background only when it is the only brain Jarvis has. With
         // a cloud model saved it is a fallback, downloaded from Settings when wanted.
         if (runtime.isSupported() && settings.aiMode != AiMode.OFFLINE && !aiRouter.hasCloudModel()) {
-            runtime.startDownloadIfNeeded(settings.downloadModelOnMobile)
+            // Run first-time Qwen download/extraction as its own foreground service with progress and a bounded wake lock.
+            ModelDownloadService.start(this, settings.downloadModelOnMobile)
         }
     }
 
