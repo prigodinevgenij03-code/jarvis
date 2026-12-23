@@ -22,13 +22,14 @@ import com.jarvis.assistant.service.JarvisService
  */
 class OnboardingActivity : AppCompatActivity() {
 
-    private val DOWNLOADS = listOf(Setup.Item.WAKE_WORD, Setup.Item.SPEECH, Setup.Item.VOICE)
+    private val DOWNLOADS = listOf(Setup.Item.SPEECH)
 
     private enum class Step { WELCOME, MICROPHONE, PHONE_CONTROL, BACKGROUND, DOWNLOADS, MODEL, DONE }
 
     private lateinit var ui: ActivityOnboardingBinding
     private lateinit var settings: Settings
     private var step = Step.WELCOME
+    private var lastAnimatedStep: Step? = null
     private var refreshDownloads: (() -> Unit)? = null
     private val onDownload: () -> Unit = { refreshDownloads?.invoke(); render() }
     private var autoAdvance: Runnable? = null
@@ -44,6 +45,8 @@ class OnboardingActivity : AppCompatActivity() {
         step = savedInstanceState?.getString("step")?.let { Step.valueOf(it) } ?: Step.WELCOME
         ui.primaryButton.setOnClickListener { primaryAction() }
         ui.skipButton.setOnClickListener { next() }
+        ui.primaryButton.applyGlassPressFeedback()
+        ui.skipButton.applyGlassPressFeedback()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -131,6 +134,21 @@ class OnboardingActivity : AppCompatActivity() {
         if (done && step in setOf(Step.MICROPHONE, Step.PHONE_CONTROL, Step.BACKGROUND, Step.DOWNLOADS)) {
             autoAdvance = Runnable { next() }.also { ui.root.postDelayed(it, 900) }
         }
+        animateStepContent()
+    }
+
+    /** Calm fade-and-lift transition between onboarding steps. */
+    private fun animateStepContent() {
+        if (lastAnimatedStep == step) return
+        lastAnimatedStep = step
+        val views = listOf(ui.reactor, ui.stepIcon, ui.stepTitle, ui.stepBody, ui.stepExtra, ui.stepDone, ui.primaryButton, ui.skipButton)
+        views.filter { it.visibility == View.VISIBLE }.forEach { view ->
+            view.animate().cancel()
+            view.alpha = 0f
+            view.translationY = 8 * resources.displayMetrics.density
+            view.animate().alpha(1f).translationY(0f).setDuration(280)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
+        }
     }
 
     private fun show(@DrawableRes icon: Int, @StringRes title: Int, body: String, @StringRes button: Int) {
@@ -156,6 +174,7 @@ class OnboardingActivity : AppCompatActivity() {
             isAllCaps = false
             setTextColor(color(R.color.accent))
             setOnClickListener { onClick() }
+            applyGlassPressFeedback()
         })
     }
 

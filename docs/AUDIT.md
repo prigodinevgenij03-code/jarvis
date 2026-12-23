@@ -14,7 +14,7 @@ Evidence: source ZIPs (31 Kotlin files, line counts equal to commit `9ed600d`), 
 | 8 | Microphone loop: read errors only slept; an exception ended the thread; no recovery | Confirmed (source) | watchdog + restart |
 | 9 | `stop()` then `start()` could leave an old microphone thread running beside a new one if the 1.5 s join timed out | Hypothesis | generation counter |
 | 10 | Cold request after about 16 min idle: 167 prompt tokens took 11.4 s at 14.6 tok/s versus 22.7 tok/s warm; server RSS 86 MB for a 941 MB model | Measured once; cause (weights paged out) is a hypothesis | wake-time warm-up |
-| 11 | KWS, ASR and TTS models are English-only; Google recognizer had no language set | Confirmed (model names, source) | `speechLanguage` + hi-IN |
+| 11 | KWS, ASR and TTS models were English-only; Google recognizer had no language set | Confirmed in the original branch; superseded by the Russian implementation | T-One CTC Russian ASR for wake phrase + commands, ru-RU system TTS, English Kokoro kept optional only |
 | 12 | Hinglish chat answer from Qwen2.5-1.5B was nonsense | Confirmed (one sample) | Auto mode routes Hindi/Hinglish chat to cloud |
 | 13 | Memory was one free-text note; no corrections or aliases | Confirmed (source) | `memory/` |
 | 14 | Confirmation before sending/calling existed only as prompt text | Confirmed (source) | `SensitiveActions` gate |
@@ -37,3 +37,6 @@ All 31 Kotlin files listed in `07-git-evidence.txt` exist in the ZIPs with ident
 | 22 | The whole answer was awaited before any speech | Confirmed (source) | streaming + sentence chunking |
 | 23 | Contact calling did not exist as a fast path; the model could claim a call without placing one | Confirmed (source) | `contacts/` + verified call result |
 | 24 | App launch used the default launch intent only; "not installed" and sound-alike names were not handled | Confirmed (source) | launcher activity, `notInstalled`, confirmation |
+| 25 | Russian wake activation was previously presented through an English keyword detector, and onboarding downloaded English-only speech assets | Confirmed (source) | local Russian T-One CTC wake detection, Russian onboarding download, optional English keyword model |
+| 26 | Cloud voice and local server diagnostics could surface English provider/runtime error text | Confirmed (source) | Russian diagnostic messages with provider response bodies kept out of user-visible errors |
+| 27 | Russian task confirmations and task-control phrases were not covered by the affirmative/cancel parser | Confirmed (source) | Russian confirmation vocabulary and explicit Cyrillic task-control parser |

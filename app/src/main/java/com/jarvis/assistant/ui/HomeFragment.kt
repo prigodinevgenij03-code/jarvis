@@ -53,6 +53,8 @@ class HomeFragment : Fragment() {
         }
         ui.crashDismiss.setOnClickListener { CrashReporter.dismiss(requireContext()); refresh() }
         ui.modelPill.setOnClickListener { (activity as? MainActivity)?.goTo(R.id.nav_models) }
+        listOf(ui.powerButton, ui.abortButton, ui.talkButton, ui.routinesButton, ui.historyButton, ui.sendButton, ui.modelPill)
+            .forEach { it.applyGlassPressFeedback() }
         ui.setupBanner.setOnClickListener {
             val needsModel = settings.primary() == null
             val needsPermissions = Setup.remaining(requireContext()).any { it.required }
@@ -72,9 +74,12 @@ class HomeFragment : Fragment() {
     override fun onPause() {
         super.onPause()
         JarvisService.statusListener = null
+        // Stop the particle animation while the app is in the background.
+        _ui?.reactor?.animate = false
     }
 
     override fun onDestroyView() {
+        _ui?.reactor?.animate = false
         super.onDestroyView()
         _ui = null
     }

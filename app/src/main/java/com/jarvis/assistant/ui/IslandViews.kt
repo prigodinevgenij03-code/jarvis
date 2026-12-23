@@ -38,7 +38,15 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
     /** Called once per frame while the island is visible, to refresh live content. */
     var onFrame: (() -> Unit)? = null
 
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
+    // Keep the fill translucent so Android's optional blur-behind can read like Liquid Glass.
+    // The alpha tint remains legible even when the device disables cross-window blur.
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x9E141420.toInt() }
+    private val glassRim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x886F68A8.toInt() }
+    private val topGlint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        color = 0x66F2EFFF
+    }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val shape = Path()
@@ -82,6 +90,19 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
         radiusNow = radius + swell
         shape.addRoundRect(rect, radiusNow, radiusNow, Path.Direction.CW)
         canvas.drawPath(shape, fill)
+        // A quiet glass rim and narrow upper reflection remain visible even at rest.
+        glassRim.strokeWidth = 1f * density
+        canvas.drawPath(shape, glassRim)
+        topGlint.alpha = if (provider == null) 54 else 88
+        topGlint.strokeWidth = 1.05f * density
+        val glintInset = radius * 0.78f
+        canvas.drawLine(
+            rect.left + glintInset,
+            rect.top + 1.15f * density,
+            rect.centerX() + (rect.width() * 0.10f),
+            rect.top + 1.15f * density,
+            topGlint,
+        )
 
         canvas.save()
         canvas.clipPath(shape)
@@ -89,7 +110,10 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
         canvas.restore()
 
         if (provider != null) drawSpeakingBorder(canvas)
-        if (isAttachedToWindow && visibility == VISIBLE) postInvalidateOnAnimation()
+        // Continuous redraw is only needed for a speaking border or live speech-to-text.
+        if (isAttachedToWindow && visibility == VISIBLE && (provider != null || onFrame != null)) {
+            postInvalidateOnAnimation()
+        }
     }
 
     /** A bright arc that sweeps around the border, thicker and brighter with louder speech. */
@@ -99,8 +123,18 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
         if (gradient == null || gradientFor != cx) {
             gradientFor = cx
             gradient = SweepGradient(cx, cy,
-                intArrayOf(0x00FFFFFF, 0x55FFFFFF, 0xFFFFFFFF.toInt(), 0x55FFFFFF, 0x00FFFFFF, 0x00FFFFFF, 0x66FFFFFF, 0x00FFFFFF),
-                floatArrayOf(0f, 0.12f, 0.22f, 0.32f, 0.45f, 0.6f, 0.78f, 1f))
+                intArrayOf(
+                    0x00AAA6FF,
+                    0x77AAA6FF,
+                    0xFFE0DAFF.toInt(),
+                    0x668CE8FF,
+                    0x00AAA6FF,
+                    0x00AAA6FF,
+                    0x779B90FF.toInt(),
+                    0x00AAA6FF,
+                ),
+                floatArrayOf(0f, 0.12f, 0.22f, 0.32f, 0.45f, 0.6f, 0.78f, 1f),
+            )
         }
         val angle = (SystemClock.uptimeMillis() % 2400L) / 2400f * 360f
         matrix.setRotate(angle, cx, cy)
@@ -165,7 +199,10 @@ class LevelBars @JvmOverloads constructor(context: Context, attrs: AttributeSet?
             bar.set(x, (h - bh) / 2, x + bw, (h + bh) / 2)
             canvas.drawRoundRect(bar, bw / 2, bw / 2, paint)
         }
-        if (isAttachedToWindow && visibility == VISIBLE) postInvalidateOnAnimation()
+        // Static bars need no animation loop; live audio levels do.
+        if (source != null && isAttachedToWindow && visibility == VISIBLE) {
+            postInvalidateOnAnimation()
+        }
     }
 }
 

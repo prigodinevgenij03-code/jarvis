@@ -27,7 +27,7 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
     private var speakingWithSystem = false
     private var speakingWithKokoro = false
     val playbackFailed get() = (speakingWithSystem && system.playbackFailed) || (speakingWithKokoro && Kokoro.lastError != null)
-    val canSpeakOffline get() = kokoroReady
+    val canSpeakOffline get() = kokoroReady || settings.speechLanguage == "ru"
     private var usedCloud = false
     private var configurationError: String? = null
     /** Whether the current speech can report its loudness (everything except Android's voice). */
@@ -44,7 +44,11 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
 
     /** The last problem with the chosen voice, for Settings. */
     val lastError: String?
-        get() = configurationError ?: if (cloudConfig() != null || settings.voiceEngine in CLOUD_VOICES.map { it.id }) cloud.lastError else Kokoro.lastError
+        get() = configurationError ?: when {
+            settings.voiceEngine in CLOUD_VOICES.map { it.id } -> cloud.lastError ?: system.lastError
+            settings.speechLanguage == "ru" || settings.voiceEngine == "system" -> system.lastError
+            else -> Kokoro.lastError
+        }
 
     fun speak(text: String, onDone: () -> Unit = {}) {
         val config = cloudConfig()
@@ -52,28 +56,30 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         speakingWithSystem = false
         speakingWithKokoro = false
         if (offlineOnly) {
-            if (kokoroReady) {
+            if (settings.speechLanguage == "ru") speakWithSystem(text, onDone)
+            else if (kokoroReady) {
                 speakingWithKokoro = true
                 Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
-            }
-            else android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
+            } else android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
         } else if (settings.aiMode == AiMode.OFFLINE) {
             // No cloud voice offline, but never silence either: Kokoro, or Android's own voice when Kokoro can't speak.
             speakLocally(text, onDone)
-        } else if (config != null && Endpoints.secure(config.baseUrl)) {
+        } else if (config != null && Endpoints.httpsOnly(config.baseUrl)) {
             usedCloud = true
             measurable = true
             cloud.speak(config, text, settings.voiceSpeed, onDone) { speakLocally(text, onDone) }
         } else {
-            if (config != null) configurationError = "Update the voice server address to use HTTPS."
+            if (config != null) configurationError = "Укажите защищённый HTTPS-адрес сервиса озвучивания."
             speakLocally(text, onDone)
         }
     }
 
     private fun speakLocally(text: String, onDone: () -> Unit) {
         if (offlineOnly) { speak(text, onDone); return }
-        // Kokoro when chosen, or as the fallback for a cloud voice; otherwise Android's voice.
-        if (kokoroReady && settings.voiceEngine != "system") {
+        // Kokoro is English-focused. Use the phone's Russian TTS engine for Russian replies.
+        if (settings.speechLanguage == "ru") {
+            speakWithSystem(text, onDone)
+        } else if (kokoroReady && settings.voiceEngine != "system") {
             measurable = true
             speakingWithKokoro = true
             // If Kokoro fails on this sentence (it could not load, or ran out of memory), Android's voice says it instead.
@@ -88,8 +94,10 @@ class Speaker(context: Context, private val offlineOnly: Boolean = false) {
         speakingWithKokoro = false
         speakingWithSystem = true
         measurable = false
-        // Replies are in English, so read them with an English voice whatever the phone's language is.
-        system.locale = java.util.Locale.forLanguageTag(ReplyLanguage.englishTag())
+        // Match the system voice to the selected reply language.
+        system.locale = java.util.Locale.forLanguageTag(
+            if (settings.speechLanguage == "ru") "ru-RU" else ReplyLanguage.englishTag()
+        )
         system.speak(text, onDone)
     }
 

@@ -191,7 +191,7 @@ class RoutinesActivity : AppCompatActivity() {
             selectAll()
         }
         val dialog = MaterialAlertDialogBuilder(this).setTitle(title).setView(input)
-            .setPositiveButton(android.R.string.ok, null).setNegativeButton(R.string.cancel, null).show()
+            .setPositiveButton(R.string.done, null).setNegativeButton(R.string.cancel, null).show()
         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val value = input.text.toString().toIntOrNull()
             if (value == null || value !in range) input.error = getString(R.string.routine_range, range.first, range.last)

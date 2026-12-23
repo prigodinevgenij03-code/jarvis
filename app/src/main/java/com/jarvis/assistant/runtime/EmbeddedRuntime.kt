@@ -1,8 +1,10 @@
 package com.jarvis.assistant.runtime
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.Connectivity
 import com.jarvis.assistant.ai.ServerHealth
@@ -33,6 +35,7 @@ class EmbeddedRuntime private constructor(context: Context) {
     private val settings = Settings(app)
     private val lock = Any()
     private val downloadRunning = AtomicBoolean(false)
+    @Volatile private var bundledInstallCancelled = false
 
     @Volatile private var process: Process? = null
     @Volatile private var socketFile: File? = null
@@ -61,6 +64,9 @@ class EmbeddedRuntime private constructor(context: Context) {
     @Volatile private var crashes = 0
     @Volatile private var downloader: GgufDownloader? = null
 
+    /** True while the model transfer is active; used by the foreground download service. */
+    val isDownloadRunning: Boolean get() = downloadRunning.get()
+
     @Volatile var status: Status = Status(if (binary() == null) Phase.NO_BINARY else if (hasModel()) Phase.STOPPED else Phase.NO_MODEL)
         private set
 
@@ -79,7 +85,11 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     fun modelFile(): File = File(File(app.filesDir, "models"), RuntimeConfig.MODEL_FILE)
 
-    fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile()).isComplete()
+    fun hasModel(): Boolean = GgufDownloader(
+        "https://invalid.example/",
+        modelFile(),
+        expectedSha256 = RuntimeConfig.MODEL_SHA256,
+    ).isComplete()
 
     fun baseUrl(): String = "http://localhost/v1"
 
@@ -90,6 +100,12 @@ class EmbeddedRuntime private constructor(context: Context) {
         lastUse = SystemClock.elapsedRealtime()
     }
 
+    @SuppressLint("UsableSpace")
+    private fun allocatableSpace(directory: File): Long = runCatching {
+        val storage = app.getSystemService(android.os.storage.StorageManager::class.java)
+        storage.getAllocatableBytes(storage.getUuidForPath(directory))
+    }.getOrElse { directory.usableSpace }
+
     // ---- model download ----
 
     /**
@@ -99,15 +115,30 @@ class EmbeddedRuntime private constructor(context: Context) {
      */
     fun startDownloadIfNeeded(allowMobileData: Boolean) {
         if (hasModel()) { if (status.phase == Phase.NO_MODEL) set(Status(Phase.STOPPED)); return }
-        if (!Connectivity.isOnline(app)) { set(Status(Phase.NO_MODEL, "Connect to the internet to download the on-device model.")); return }
+
+        // The preloaded APK contains the exact model asset. Install it locally without network access.
+        if (BuildConfig.BUNDLED_QWEN) {
+            if (!downloadRunning.compareAndSet(false, true)) return
+            bundledInstallCancelled = false
+            Thread({
+                try {
+                    installBundledModel()
+                } finally {
+                    downloadRunning.set(false)
+                }
+            }, "jarvis-bundled-qwen-install").apply { isDaemon = true }.start()
+            return
+        }
+
+        if (!Connectivity.isOnline(app)) { set(Status(Phase.NO_MODEL, "Подключитесь к интернету, чтобы скачать локальную модель Qwen.")); return }
         if (!allowMobileData && Connectivity.isMetered(app)) {
-            set(Status(Phase.NO_MODEL, "The on-device model (about 1 GB) will download on Wi-Fi, or allow mobile data in Settings."))
+            set(Status(Phase.NO_MODEL, "Модель Qwen весит около 1 ГБ. Подключитесь к Wi-Fi или разрешите загрузку через мобильную сеть в настройках."))
             return
         }
         if (!downloadRunning.compareAndSet(false, true)) return
         Thread({
             try {
-                downloadNow()
+                downloadNow(allowMobileData)
             } finally {
                 downloadRunning.set(false)
             }
@@ -115,27 +146,117 @@ class EmbeddedRuntime private constructor(context: Context) {
     }
 
     fun cancelDownload() {
+        bundledInstallCancelled = true
         downloader?.cancel()
     }
 
-    private fun downloadNow() {
-        var lastReason = "unknown"
+    /**
+     * Copies the model embedded in the preloaded APK into private app storage.
+     * The checksum is checked again after extraction before the runtime can start.
+     */
+    private fun installBundledModel() {
+        val target = modelFile()
+        val part = File(target.path + ".installing")
+        val marker = File(target.path + ".ok")
+        target.parentFile?.mkdirs()
+        if (part.exists() && !part.delete()) {
+            set(Status(Phase.NO_MODEL, "Не удалось удалить временный файл предыдущей установки Qwen."))
+            return
+        }
+        val requiredSpace = RuntimeConfig.MODEL_SIZE_BYTES + 128L * 1024L * 1024L
+        val availableSpace = allocatableSpace(target.parentFile ?: app.filesDir)
+        if (availableSpace < requiredSpace) {
+            val missingMb = ((requiredSpace - availableSpace + 1024L * 1024L - 1) / (1024L * 1024L)).coerceAtLeast(1L)
+            set(Status(Phase.NO_MODEL, "Недостаточно места для встроенной Qwen. Освободите ещё не менее $missingMb МБ."))
+            return
+        }
+        set(Status(Phase.DOWNLOADING, "Устанавливаю встроенную модель Qwen", 0))
+        try {
+            app.assets.open("models/${RuntimeConfig.MODEL_FILE}").buffered().use { input ->
+                part.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(1024 * 1024)
+                    var copied = 0L
+                    while (true) {
+                        if (bundledInstallCancelled) throw java.util.concurrent.CancellationException("Установка остановлена")
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        copied += count
+                        val percent = (copied * 100 / RuntimeConfig.MODEL_SIZE_BYTES).toInt().coerceIn(0, 100)
+                        set(Status(Phase.DOWNLOADING, "Устанавливаю встроенную модель Qwen", percent))
+                    }
+                }
+            }
+
+            if (part.length() != RuntimeConfig.MODEL_SIZE_BYTES) {
+                throw java.io.IOException("Встроенная модель имеет неверный размер.")
+            }
+            if (!GgufDownloader.hasGgufHeader(part)) {
+                throw java.io.IOException("Встроенный файл не является моделью GGUF.")
+            }
+            if (GgufDownloader.sha256Of(part) != RuntimeConfig.MODEL_SHA256) {
+                throw java.io.IOException("Контрольная сумма встроенной модели не совпала.")
+            }
+
+            marker.delete()
+            if (target.exists() && !target.delete()) throw java.io.IOException("Не удалось заменить файл модели.")
+            if (!part.renameTo(target)) throw java.io.IOException("Не удалось сохранить модель в память приложения.")
+            marker.writeText("${target.length()}:${RuntimeConfig.MODEL_SHA256}")
+            set(Status(Phase.STOPPED, "Встроенная модель Qwen установлена"))
+        } catch (e: Exception) {
+            part.delete()
+            if (e is java.util.concurrent.CancellationException) {
+                set(Status(Phase.NO_MODEL, "Установка встроенной модели остановлена. Её можно запустить повторно."))
+            } else {
+                Log.e(TAG, "Could not install bundled Qwen model", e)
+                set(Status(Phase.NO_MODEL, "Не удалось установить встроенную Qwen: ${e.message ?: "ошибка чтения APK"}"))
+            }
+        }
+    }
+
+    private fun downloadNow(allowMobileData: Boolean) {
+        var lastReason = "Не удалось скачать локальную модель Qwen. Повторите попытку позже."
         for (url in RuntimeConfig.MODEL_URLS) {
-            val d = GgufDownloader(url, modelFile())
+            val target = modelFile()
+            val d = GgufDownloader(
+                url,
+                target,
+                expectedSha256 = RuntimeConfig.MODEL_SHA256,
+                expectedSize = RuntimeConfig.MODEL_SIZE_BYTES,
+                freeSpace = { allocatableSpace(target.parentFile ?: app.filesDir) },
+            )
             downloader = d
             var lastPct = -1
+            var pausedForMeteredNetwork = false
             val result = d.download(
                 onProgress = { done, total ->
-                    val pct = if (total > 0) (done * 100 / total).toInt() else -1
-                    if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Downloading the on-device model", pct)) }
+                    if (!allowMobileData && Connectivity.isMetered(app)) {
+                        pausedForMeteredNetwork = true
+                        d.cancel()
+                    } else {
+                        val pct = if (total > 0) (done * 100 / total).toInt() else -1
+                        if (pct != lastPct) { lastPct = pct; set(Status(Phase.DOWNLOADING, "Скачиваю локальную модель Qwen", pct)) }
+                    }
                 },
-                onPhase = { p -> set(Status(Phase.DOWNLOADING, p, lastPct)) },
+                onPhase = { p ->
+                    if (p == "Downloading" && !allowMobileData && Connectivity.isMetered(app)) {
+                        pausedForMeteredNetwork = true
+                        d.cancel()
+                    }
+                    set(Status(Phase.DOWNLOADING, downloadPhaseRu(p), lastPct))
+                },
             )
             when (result) {
                 is GgufDownloader.Result.Ok -> { set(Status(Phase.STOPPED)); return }
-                GgufDownloader.Result.Cancelled -> { set(Status(Phase.NO_MODEL, "Download paused. It will resume where it stopped.")); return }
+                GgufDownloader.Result.Cancelled -> {
+                    val message = if (pausedForMeteredNetwork)
+                        "Загрузка приостановлена: сеть стала тарифицируемой. Подключитесь к Wi-Fi или разрешите загрузку через мобильную сеть в настройках."
+                    else "Загрузка приостановлена. При следующей попытке она продолжится с того же места."
+                    set(Status(Phase.NO_MODEL, message))
+                    return
+                }
                 is GgufDownloader.Result.Failed -> {
-                    lastReason = result.reason
+                    lastReason = downloadFailureRu(result.reason)
                     Log.w(TAG, "download from one source failed: ${result.reason}")
                     if (!result.retryable) break // storage and file-system problems are the same for every source
                 }
@@ -144,18 +265,40 @@ class EmbeddedRuntime private constructor(context: Context) {
         set(Status(Phase.NO_MODEL, lastReason))
     }
 
+    private fun downloadPhaseRu(phase: String): String = when (phase) {
+        "Checking the download" -> "Проверяю источник загрузки"
+        "Downloading" -> "Скачиваю модель Qwen"
+        "Connection lost, retrying" -> "Соединение прервано. Повторяю попытку"
+        "Verifying" -> "Проверяю целостность модели"
+        else -> "Подготавливаю локальную модель Qwen"
+    }
+
+    private fun downloadFailureRu(reason: String): String = when {
+        reason.contains("storage", ignoreCase = true) || reason.contains("space", ignoreCase = true) ->
+            "Недостаточно свободного места для загрузки локальной модели Qwen."
+        reason.contains("checksum", ignoreCase = true) || reason.contains("corrupted", ignoreCase = true) ->
+            "Контрольная сумма модели не совпала. Повторите загрузку."
+        reason.contains("size", ignoreCase = true) ->
+            "Скачанный файл модели имеет неверный размер."
+        reason.contains("reach", ignoreCase = true) || reason.contains("connection", ignoreCase = true) ||
+            reason.contains("timed out", ignoreCase = true) || reason.contains("timeout", ignoreCase = true) ||
+            reason.contains("unknownhost", ignoreCase = true) || reason.contains("unable to resolve", ignoreCase = true) ->
+            "Сервер модели не ответил после нескольких попыток. Незавершённая часть сохранена: проверьте соединение или VPN и нажмите «Скачать» ещё раз."
+        else -> "Не удалось скачать локальную модель Qwen. Проверьте подключение и свободное место."
+    }
+
     // ---- running the server ----
 
     /** True once the server answers. Starts it (and waits up to [timeoutMs]) if it is not running. */
     fun ensureRunning(timeoutMs: Long = START_WAIT_MS): Boolean {
         touch()
         if (health() == ServerHealth.State.OK) { if (status.phase != Phase.RUNNING) set(Status(Phase.RUNNING)); return true }
-        val bin = binary() ?: run { set(Status(Phase.NO_BINARY, "This build has no on-device runtime.")); return false }
+        val bin = binary() ?: run { set(Status(Phase.NO_BINARY, "В этой сборке отсутствует встроенный движок локальной модели.")); return false }
         if (!hasModel()) { set(Status(Phase.NO_MODEL, status.detail)); return false }
         val child = synchronized(lock) {
             if (owners.isEmpty()) return false
             if (RuntimePolicy.giveUp(crashes)) {
-                set(Status(Phase.FAILED, "The on-device model keeps crashing. See ${logFile().name} in the app's files."))
+                set(Status(Phase.FAILED, "Локальная модель Qwen несколько раз завершила работу. Попробуйте перезапустить Джарвиса."))
                 return false
             }
             process?.takeIf { it.isAlive } ?: spawn(bin) ?: return false
@@ -181,7 +324,7 @@ class EmbeddedRuntime private constructor(context: Context) {
     }
 
     private fun spawn(bin: File): Process? {
-        set(Status(Phase.STARTING, "Starting the on-device model"))
+        set(Status(Phase.STARTING, "Запускаю локальную модель Qwen"))
         socketFile?.delete()
         val socket = File(app.filesDir, "model-${UUID.randomUUID()}.sock")
         val cmd = listOf(bin.path) + RuntimeConfig.args(
@@ -199,7 +342,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "could not start the on-device runtime", e)
             crashes++
-            set(Status(Phase.FAILED, "Could not start the on-device model: ${e.message}"))
+            set(Status(Phase.FAILED, "Не удалось запустить локальную модель Qwen. Проверьте свободную память и повторите попытку."))
             null
         }
     }
@@ -219,7 +362,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                 }
                 if (process?.isAlive != true) {
                     crashes++
-                    set(Status(Phase.FAILED, "The on-device model stopped while starting. ${lastLogLine()}"))
+                    set(Status(Phase.FAILED, "Локальная модель Qwen остановилась во время запуска. Попробуйте ещё раз."))
                     return false
                 }
                 Thread.sleep(300)
@@ -227,7 +370,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         }
-        set(Status(Phase.STARTING, "Still loading the model…"))
+        set(Status(Phase.STARTING, "Локальная модель Qwen ещё загружается…"))
         return false
     }
 
@@ -249,7 +392,7 @@ class EmbeddedRuntime private constructor(context: Context) {
                         RuntimePolicy.Action.KILL_HUNG -> { Log.w(TAG, "server not answering: restarting it"); p?.destroyForcibly(); failedChecks = 0 }
                         RuntimePolicy.Action.RESTART -> {
                             crashes++
-                            if (RuntimePolicy.giveUp(crashes)) { set(Status(Phase.FAILED, "The on-device model keeps crashing.")); return@Thread }
+                            if (RuntimePolicy.giveUp(crashes)) { set(Status(Phase.FAILED, "Локальная модель Qwen постоянно завершает работу. Попробуйте позже.")); return@Thread }
                             Log.w(TAG, "server exited: restarting (crash $crashes)")
                             Thread.sleep(RuntimePolicy.restartDelayMs(crashes))
                             synchronized(lock) {
@@ -305,6 +448,8 @@ class EmbeddedRuntime private constructor(context: Context) {
         private const val START_WAIT_MS = 45_000L
         private const val CHECK_EVERY_MS = 15_000L
 
+        // The instance retains applicationContext only, never an Activity or Service context.
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: EmbeddedRuntime? = null
 
         fun get(context: Context): EmbeddedRuntime =

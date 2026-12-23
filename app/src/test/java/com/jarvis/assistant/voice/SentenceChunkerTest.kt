@@ -64,6 +64,27 @@ class SentenceChunkerTest {
         assertEquals(SseParser.Event.Other, SseParser.parseLine(""))
     }
 
+    @Test fun russianModeDropsCommonEnglishPreambleBeforeSpeaking() {
+        val chunks = stream(
+            SentenceChunker(suppressEnglishPreamble = true),
+            "Let me check. Проверю погоду. Сейчас солнечно.",
+        )
+        assertEquals(listOf("Проверю погоду.", "Сейчас солнечно."), chunks)
+    }
+
+    @Test fun russianModeKeepsEnglishTextAfterTheOpening() {
+        val chunks = stream(
+            SentenceChunker(suppressEnglishPreamble = true),
+            "Проверю погоду. The app is called Google Maps. Готово.",
+        )
+        assertTrue(chunks.joinToString(" ").contains("The app is called Google Maps."))
+    }
+
+    @Test fun otherLanguagesKeepEnglishPreambles() {
+        val chunks = stream(SentenceChunker(), "Let me check. Here is the answer to your question.")
+        assertTrue(chunks.first().startsWith("Let me check."))
+    }
+
     @Test fun streamerSpeaksPiecesInOrderAndReportsWhenDone() {
         val spoken = ArrayList<String>()
         var finishSpeaking: (() -> Unit)? = null

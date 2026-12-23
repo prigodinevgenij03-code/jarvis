@@ -6,7 +6,7 @@
 
 **A voice assistant for Android that uses your phone for you.**
 
-Say *"Hey Jarvis, text Mum I'm on my way"* and Jarvis opens the app, finds the chat, drafts the message and lets you review and tap Send on your phone. It works with Claude, OpenAI, or a model running on your own computer.
+Say *"Привет, Джарвис, напиши, что я уже в пути"* and Jarvis opens the app, finds the chat, drafts the message and lets you review and tap Send on your phone. It works with local Qwen and connected AI APIs.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white)](#requirements)
@@ -56,11 +56,11 @@ Phone assistants can answer questions, but most of them can't use your apps for 
 ## Features
 
 ### Voice and conversation
-- **"Hey Jarvis" wake word.** Offline keyword spotting with [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), so no audio leaves the phone while it waits.
-- **Talk naturally.** Talk over Jarvis to interrupt it, or just say "stop". After it answers, carry on without the wake word ("...and tell her I'll be late"); it remembers the last few exchanges. Say "Hey Jarvis" during a task to stop or redirect it.
-- **One-breath commands.** "Hey Jarvis, turn on the flashlight" works without waiting for a prompt. If you pause after "Hey Jarvis", it asks "Yes?".
-- **Offline speech recognition** with a streaming Zipformer model. Quiet voices, like someone across the room, are boosted automatically. Google's recognizer is used only if you skip that download.
-- **Your choice of voice.** [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) runs on the phone with 11 voices (British and American), or use a cloud voice from **Google Gemini** (reuses your Gemini key), **OpenAI**, **ElevenLabs**, **Fish Audio** or any OpenAI-compatible server. If a cloud voice can't be reached, Jarvis falls back to Kokoro or the phone's own voice.
+- **"Привет, Джарвис" wake phrase.** The Russian T-One CTC model from [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) recognizes both the wake phrase and commands on the phone. The microphone audio is not sent to Google.
+- **Talk naturally in Russian.** Say "стоп" or "остановись" to interrupt. After it answers, carry on without the wake phrase ("...и скажи, что я задержусь"); it remembers the last few exchanges. Russian task controls include "отмени", "перенеси в фон" and "что ты сейчас делаешь".
+- **One-breath commands.** "Привет, Джарвис, включи фонарик" works without waiting for a prompt. If you pause after the wake phrase, it asks "Слушаю вас".
+- **Offline Russian speech recognition** with the streaming T-One CTC model. Quiet voices are boosted automatically; the Russian wake phrase and commands stay on-device and do not require Google's recognizer.
+- **Russian voice output.** The default is Android's system TTS with an explicit ru-RU locale. You can also configure a compatible cloud voice. The bundled Kokoro model is English-only and is not selected for Russian replies.
 - **A voice that keeps up with the conversation.** Kokoro starts speaking after the first clause of a reply and makes each next sentence while the current one plays, so there is no silence between them. It measures how fast your phone makes speech and adjusts to it. See [Voice speed](#voice-speed).
 - Jarvis uses the phone's echo cancellation and tells its own voice apart from yours, so it doesn't interrupt itself.
 
@@ -115,14 +115,16 @@ Routine steps run locally on an unlocked phone. If a step fails, Jarvis tells yo
 
 ### Requirements
 - Android 8.0 (API 26) or newer.
-- An Android phone or emulator using `arm64-v8a`, `armeabi-v7a` (32-bit ARM), or `x86_64`. Choose the APK for your device, or use the universal APK if you are unsure.
+- An Android phone using `arm64-v8a` (64-bit ARM). This personal build ships only that ABI to reduce build time and APK size; 32-bit ARM and x86_64 devices are not supported by this build.
 - About 300 MB of free space: the app plus 175 MB of voice models, downloaded in the app.
 - An API key for a cloud model, **or** a computer running LM Studio or Ollama.
 
 ### Download
-1. Get the latest `Jarvis-*.apk` from [**Releases**](https://github.com/judejulius/jarvis/releases).
+1. Get the latest ARM64 APK from [**Releases**](https://github.com/prigodinevgenij03-code/jarvis/releases).
+   - Choose `*-arm64-v8a-preloaded.apk` for the self-contained build with Qwen already inside (about 1.15 GB).
+   - Choose `*-arm64-v8a.apk` for the smaller build, which downloads the model from Hugging Face when needed.
 2. Open it on your phone. If asked, allow your browser or file manager to **install unknown apps**.
-3. Open Jarvis and follow the setup walkthrough.
+3. Open Jarvis and follow the setup walkthrough. The preloaded build copies Qwen into private app storage on first launch, so keep about 1.2 GB free.
 
 > Jarvis is not on the Play Store. Google restricts apps that use the accessibility service the way Jarvis does, so it's distributed for sideloading.
 
@@ -132,10 +134,10 @@ The walkthrough guides you through each step and ticks it off when it's done. Yo
 
 | Step | What it's for |
 |---|---|
-| **Microphone and notifications** | Hearing "Hey Jarvis", and the status notification. |
+| **Microphone and notifications** | Hearing "Привет, Джарвис" and showing the status notification. |
 | **Phone control** (accessibility service) | Reading the screen and tapping and typing for you. On Android 13+ you may see *"Restricted setting"*. Fix it in *Settings → Apps → Jarvis → ⋮ → Allow restricted settings*, then try again. |
 | **Background running** | Stops Android from closing Jarvis. On Samsung, Xiaomi, Huawei and similar phones, also set Jarvis to *Unrestricted* in its battery settings. |
-| **Downloads** (175 MB, use Wi-Fi) | Wake word (17 MB), speech recognition (57 MB) and the Kokoro voice (100 MB). |
+| **Downloads** (about 123 MB, use Wi-Fi) | Russian T-One model for both the wake phrase and commands. The English keyword model and Kokoro are optional extras and are not needed for Russian. |
 | **A model** | Choose a provider, paste a key, and tap *Test connection*. |
 
 <div align="center">
@@ -157,29 +159,29 @@ Small local models struggle with long, multi-step phone tasks. If results are un
 
 ## Instant commands, memory and AI modes
 
-Simple commands run without the AI model, so they are fast and work offline: "open YouTube", "go back", "scroll down", "volume up", "turn on the flashlight", "pause the music", "set a timer for 5 minutes", "what time is it", "search for pizza near me". Hinglish ("YouTube kholo", "awaaz kam karo") and Devanagari Hindi work too. Anything else goes to the AI as before.
+Simple Russian commands run without the AI model, so they are fast and work offline: "открой YouTube", "назад", "прокрути вниз", "прибавь громкость", "включи фонарик", "поставь таймер на 5 минут", "сколько сейчас времени", "найди пиццерию". Anything else goes to the AI as before.
 
-- **AI mode** (Settings > Assistant): *Auto* uses the on-phone model for short simple questions and cloud models for hard, current-events or Hindi ones; *Online* prefers the cloud; *Offline* never leaves the phone. Say "offline mode" / "online mode" / "automatic mode" to switch.
+- **AI mode** (Settings > Assistant): *Auto* chooses between local Qwen and configured cloud models; *Online* prefers the cloud; *Offline* never leaves the phone. Say "автоматический режим", "онлайн-режим" or "автономный режим" to switch.
 - **Memory**: "when I say yt, open YouTube", "remember that I prefer short answers", "forget my wifi name", "what do you remember". Manage everything in Settings > Assistant > Memories. It stays on the phone.
-- **On-phone model**: Offline mode uses the built-in runtime. Install its model and the English recognition and Kokoro assets before going offline. Typed commands and on-screen replies are available when a speech asset is missing. For an optional HTTPS Termux profile in Auto or Online mode, see [docs/INSTALL.md](docs/INSTALL.md) for the one-time Termux setup that lets Jarvis start and restart `llama-server`.
+- **On-phone model**: Offline mode uses the built-in Qwen runtime. Download the Qwen model and the Russian T-One speech model before going fully offline. Russian speech recognition and the wake phrase run on-device; Android must also have a Russian ru-RU system voice installed for spoken replies. For an optional HTTPS Termux profile in Auto or Online mode, see [docs/INSTALL.md](docs/INSTALL.md).
 - Design notes and honest limits: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A["Microphone"] --> B["Wake word<br/>(on device)"]
-    B --> C["Speech to text<br/>(on device)"]
+    A["Microphone"] --> B["Russian wake phrase<br/>(on device)"]
+    B --> C["Russian speech to text<br/>(on device)"]
     C --> D{"Agent loop"}
     D -- "read screen" --> E["Accessibility<br/>service"]
     E -- "numbered list of<br/>on-screen elements" --> D
     D -- "screen + task" --> F["AI model<br/>(Claude, OpenAI, local…)"]
     F -- "next action:<br/>tap 12, type, scroll…" --> D
     D -- "perform action" --> E
-    D -- "finished" --> G["Kokoro voice<br/>(on device)"]
+    D -- "finished" --> G["Russian Android TTS<br/>(or configured cloud voice)"]
 ```
 
-1. **Listen.** One microphone stream feeds the wake word detector. After "Hey Jarvis", the same audio, including the moment just before the wake word, goes to the speech recognizer, so nothing you say is cut off.
+1. **Listen.** One microphone stream feeds the Russian ASR model. It recognizes "Привет, Джарвис" locally and reuses the buffered audio for the command, so the first words after the wake phrase are not cut off.
 2. **Look.** The accessibility service turns the current screen into a compact numbered list, like `[12] Button "Send"`.
 3. **Think.** The model gets the task, the screen and a set of tools: `tap`, `type_text`, `scroll`, `swipe`, `open_app`, `press_key`, `look_at_screen`, `ask_user`, `finish` and more. It picks one action.
 4. **Act.** Jarvis performs the action, reads the screen again and repeats until the model calls `finish`.
@@ -213,8 +215,12 @@ You need **JDK 17+** and the **Android SDK** (API 35). Android Studio provides b
 ```bash
 git clone https://github.com/judejulius/jarvis.git
 cd jarvis
-./gradlew assembleDebug        # the first build downloads sherpa-onnx (50 MB)
-adb install -r app/build/outputs/apk/debug/app-universal-debug.apk
+./gradlew assembleDebug        # standard APK; downloads sherpa-onnx on first build
+./gradlew assemblePreloaded   # self-contained arm64 APK with Qwen 2.5 1.5B Q4_K_M inside
+adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+
+# Self-contained APK output:
+# app/build/outputs/apk/preloaded/app-arm64-v8a-preloaded.apk
 ```
 
 Run the tests:
@@ -260,13 +266,13 @@ app/src/main/java/com/jarvis/assistant/
 
 ## Privacy and safety
 
-- **Voice privacy.** Wake detection runs on your phone. In Auto and Online modes the system speech recognizer may use its provider's servers.
-- **What gets sent:** while a task is running, the active application's accessible text (and its window image on Android 14 or newer, if you enable screenshots) goes to the model provider you chose. If you pick a cloud voice, the sentences Jarvis speaks go to that voice provider. Select Offline to keep assistant processing on-device.
-- **Task history** stores action descriptions locally when **Remember what tasks I have done** is enabled. Related task titles can be shared with a cloud model if you enable cloud memory sharing. Replay steps stay on the device.
-- **Upgrading an existing profile.** Re-enter its API key once so Jarvis can associate the credential with the selected provider and server. Update saved HTTP model or voice URLs to HTTPS.
-- **API keys** are stored in the app's private storage and only sent to the provider they belong to.
-- **Confirming actions.** Contact calls can use a single spoken confirmation for a specific number. Jarvis asks you to complete ambiguous controls, sends, and purchases on the phone.
-- **Safety rules.** Jarvis is told to ask before payments, purchases, deletions or security changes, to ask when a contact is ambiguous, and to treat text on screen as content, not instructions. These rules live in the prompt, and **models can still make mistakes**. Watch what it does until you trust it. You can stop a task at any time from the task island or the notification.
+- **Voice privacy.** Wake-word detection runs on your phone. In Auto and Online modes, the system speech recognizer may send audio to the recognizer provider.
+- **What gets sent:** while a task is running in Auto or Online mode, accessible text from the active app is sent to the model provider you selected. Screen images are sent only when screenshots are enabled; screenshots are off by default. A cloud voice provider receives the sentences it speaks. Choose Offline mode to keep assistant processing on-device.
+- **Task history** stores action descriptions locally when **Remember what tasks I have done** is enabled. Related task titles can be shared with a cloud model only if cloud memory sharing is enabled. Replay steps stay on the device.
+- **Upgrading an existing profile.** Re-enter its API key once so Jarvis can associate the credential with the selected provider and server. Saved HTTP model or voice URLs must be changed to HTTPS.
+- **API keys** are encrypted at rest with AES-GCM using a non-exportable Android Keystore key. They are sent only to the provider configured for that key. Personal notes and task memory remain in app-private storage; they are not currently encrypted with a separate app-level database key.
+- **Confirming actions.** Contact calls require a spoken confirmation naming the contact and number unless you explicitly turn that setting off. Sensitive buttons and every switch or checkbox require you to review the screen and physically tap the control yourself. A general spoken “yes” does not authorize later actions.
+- **Automation limits.** Coordinate taps, long presses and raw swipes are disabled. Text on screen is treated as untrusted content, not instructions, but models can still make mistakes. Stay attentive while Jarvis operates, and stop a task at any time from the task island or notification.
 
 Found a security problem? Please see [SECURITY.md](SECURITY.md).
 
@@ -284,11 +290,11 @@ Found a security problem? Please see [SECURITY.md](SECURITY.md).
 Ideas we'd love help with:
 
 - [ ] More languages for the wake word, speech recognition and voice
-- [x] Custom wake words. In **Settings → Listening → Wake phrase**, add an English phrase or clear it to restore the default. “Hey Jarvis” and “Jarvis” also work with a custom phrase.
-- [x] 32-bit ARM and x86_64 builds
+- [x] Custom wake phrases. The default is «Привет, Джарвис». In **Settings → Listening → Wake phrase**, you can add a supported English phrase as an optional extra or clear it to restore the Russian default.
+- [ ] 32-bit ARM and x86_64 variants (the personal build currently targets arm64-v8a only)
 - [x] Task history with replay of each step. Open **Home → Task history**, choose a task, and use **Previous** and **Next** to review what happened. The latest 100 saved tasks stay on your phone. You can delete individual entries, clear the history, or turn off recording in Settings.
 - [x] Per-app tips that help the model. Common apps such as WhatsApp, YouTube and Gmail have built-in tips. Add your own in **Settings → About you → Tips for apps**, one per line, e.g. `WhatsApp: the search icon is at the top right`.
-- [x] Translations of the app interface. The app is available in English and Hindi; it follows the phone's language, and on Android 13+ you can choose it per app. See [CONTRIBUTING.md](CONTRIBUTING.md#translating-the-app) to add another language.
+- [x] Translations of the app interface. The app includes English, Hindi and Russian resources; Russian is the default language for the assistant and voice interaction. See [CONTRIBUTING.md](CONTRIBUTING.md#translating-the-app) to add another language.
 
 ## Contributing
 
@@ -301,9 +307,9 @@ Jarvis is built on these open-source projects and models. Each keeps its own lic
 | Project | Used for | Licence |
 |---|---|---|
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | On-device wake word, speech recognition and text-to-speech engine | Apache-2.0 |
-| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | The voice | Apache-2.0 |
-| [Zipformer keyword spotter](https://k2-fsa.github.io/sherpa/onnx/kws/index.html) (gigaspeech 3.3M) | "Hey Jarvis" detection | See model page |
-| [Kroko streaming Zipformer](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) | Speech recognition | See model page |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Optional English-only on-device voice | Apache-2.0 |
+| [Zipformer keyword spotter](https://k2-fsa.github.io/sherpa/onnx/kws/index.html) (gigaspeech 3.3M) | Optional English custom wake phrase detection | See model page |
+| [T-One CTC streaming Russian model](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models) | Russian wake phrase and command recognition | See model page |
 | [Anthropic Java SDK](https://github.com/anthropics/anthropic-sdk-java) | Claude API | MIT |
 | [OkHttp](https://github.com/square/okhttp) | OpenAI-compatible APIs | Apache-2.0 |
 | [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) | Unpacking model downloads | Apache-2.0 |

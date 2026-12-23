@@ -20,8 +20,9 @@ object Connectivity {
         when {
             cm == null -> true
             caps == null -> false
-            else -> caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            // Do not require Android's VALIDATED flag: VPNs and filtered networks can provide
+            // working routes to model hosts while Android's connectivity probe fails.
+            else -> caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         }
     } catch (_: SecurityException) {
         true

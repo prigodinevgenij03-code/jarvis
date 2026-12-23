@@ -3,9 +3,11 @@ package com.jarvis.assistant.ai
 import android.content.Context
 import android.os.SystemClock
 import com.jarvis.assistant.ModelProfile
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.memory.MemoryStore
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.runtime.ModelDownloadService
 import com.jarvis.assistant.runtime.RuntimeConfig
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -47,7 +49,7 @@ class AiRouter(
     override fun ready(profile: ModelProfile, hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         if (profile.runtimeClient != null) return builtinReady(hasAlternative, status)
         if (settings.aiMode == AiMode.OFFLINE || !Endpoints.secure(profile.toConfig().baseUrl)) {
-            status("This model needs a trusted HTTPS address and an online mode.")
+            status("Для облачных и сетевых моделей требуется HTTPS. Обычный HTTP разрешён только для localhost или 127.0.0.1.")
             return false
         }
         if (!Endpoints.isLoopback(profile.baseUrl)) return true
@@ -67,15 +69,20 @@ class AiRouter(
     private fun builtinReady(hasAlternative: Boolean, status: (String) -> Unit): Boolean {
         val rt = runtime ?: return false
         if (!rt.hasModel()) {
-            if (settings.aiMode == AiMode.OFFLINE) {
-                status("Download the on-device model in Settings to use Offline mode.")
+            val offlineMode = settings.aiMode == AiMode.OFFLINE
+            if (!RuntimeConfig.shouldPrepareMissingModelAutomatically(offlineMode, BuildConfig.BUNDLED_QWEN)) {
+                status("Скачайте локальную модель в настройках, чтобы использовать автономный режим.")
                 return false
             }
-            // Only download it unasked when it is the only brain Jarvis has; as a fallback it waits until it is wanted.
-            if (!hasCloudModel()) {
-                rt.startDownloadIfNeeded(settings.downloadModelOnMobile)
-                status(rt.status.detail.ifBlank { "The on-device model is still downloading." })
+            // A preloaded APK can copy its bundled model locally without internet, including in Offline mode.
+            // Other variants prepare Qwen on Wi-Fi unless the user separately allowed mobile data.
+            ModelDownloadService.start(context, settings.downloadModelOnMobile)
+            val fallback = if (BuildConfig.BUNDLED_QWEN) {
+                "Устанавливаю встроенную модель Qwen."
+            } else {
+                "Подготавливаю локальную модель Qwen. Пока она загружается, доступен подключённый API."
             }
+            status(rt.status.detail.ifBlank { fallback })
             return false
         }
         if (rt.health() == ServerHealth.State.OK) { rt.touch(); return true }
@@ -87,7 +94,7 @@ class AiRouter(
             }
             return false
         }
-        status("Starting my on-device model…")
+        status("Запускаю локальную модель…")
         return rt.ensureRunning()
     }
 

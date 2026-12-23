@@ -41,8 +41,10 @@ class FloatingBubbleTest {
 
     @Test
     fun theSettingTurnsTheBubbleOnAndOffAtOnce() {
+        app.getSharedPreferences("jarvis", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         val settings = Settings(app)
-        assertTrue("on by default", settings.showBubble)
+        assertFalse("the overlay is opt-in on a fresh install", settings.showBubble)
+        settings.showBubble = true
         val service = Robolectric.setupService(JarvisAccessibilityService::class.java)
         try {
             val bubble = service.bubble

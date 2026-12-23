@@ -45,6 +45,14 @@
                 android:textSize="12sp" />
 
             <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/cloud_screen_hint"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
+            <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -67,6 +75,22 @@
                 android:textSize="12sp" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/googleSpeechSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="@string/allow_external_speech"
+                android:textColor="@color/text"
+                tools:ignore="HardcodedText" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/allow_external_speech_hint"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/confirmSwitch"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -75,6 +99,13 @@
                 android:textColor="@color/text"
                 tools:ignore="HardcodedText" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/confirm_sensitive_hint"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/shareMemorySwitch"
                 android:layout_width="match_parent"
@@ -82,6 +113,13 @@
                 android:text="@string/share_memory_cloud"
                 android:textColor="@color/text"
                 tools:ignore="HardcodedText" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/share_memory_cloud_hint"
+                android:textColor="@color/text_dim"
+                android:textSize="12sp" />
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/autoStartSwitch"

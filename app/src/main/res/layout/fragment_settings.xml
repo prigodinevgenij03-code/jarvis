@@ -5,7 +5,8 @@
     android:id="@+id/scroll"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:background="@drawable/bg_screen">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -417,6 +418,13 @@
                     android:text="@string/allow_screenshots"
                     android:textColor="@color/text"
                     tools:ignore="HardcodedText" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/allow_screenshots_hint"
+                    android:textColor="@color/text_dim"
+                    android:textSize="12sp" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Jarvis.Field"

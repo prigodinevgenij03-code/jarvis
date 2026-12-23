@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
 import com.jarvis.assistant.Settings
+import java.io.File
 
 /**
  * Keeps the on-phone model server (llama-server in Termux) available: checks that it answers, asks Termux to start it
@@ -44,7 +45,10 @@ class LocalServerManager(context: Context, private val settings: Settings) {
                     .setClassName(TERMUX_PACKAGE, "com.termux.app.RunCommandService")
                     .putExtra("com.termux.RUN_COMMAND_PATH", settings.termuxScriptPath)
                     .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf<String>())
-                    .putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
+                    .putExtra(
+                        "com.termux.RUN_COMMAND_WORKDIR",
+                        File(app.packageManager.getApplicationInfo(TERMUX_PACKAGE, 0).dataDir, "files/home").absolutePath,
+                    )
                     .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                 if (app.startService(intent) != null) StartResult.SENT else StartResult.FAILED
             } catch (_: SecurityException) {
@@ -68,7 +72,7 @@ class LocalServerManager(context: Context, private val settings: Settings) {
         if (h == ServerHealth.State.OK) return true
         if (h == ServerHealth.State.DOWN) requestStart()
         if (hasAlternative) return false
-        status("Starting my local model…")
+        status("Запускаю локальную модель…")
         val deadline = SystemClock.elapsedRealtime() + START_WAIT_MS
         try {
             while (SystemClock.elapsedRealtime() < deadline) {
@@ -84,12 +88,12 @@ class LocalServerManager(context: Context, private val settings: Settings) {
 
     /** One sentence for the user about why the local model is not available. */
     fun explainFailure(): String = when (lastStart) {
-        StartResult.NO_TERMUX -> "Termux isn't installed, so I can't start the local model."
-        StartResult.NO_PERMISSION -> "Jarvis needs the Termux 'run commands' permission to start the local model."
-        StartResult.DISABLED -> "The local model isn't running and auto-start is off."
+        StartResult.NO_TERMUX -> "Приложение Termux не установлено, поэтому я не могу запустить локальную модель."
+        StartResult.NO_PERMISSION -> "Разрешите Джарвису запускать команды через Termux, чтобы использовать локальную модель."
+        StartResult.DISABLED -> "Локальная модель не запущена, а её автоматический запуск отключён в настройках."
         StartResult.FAILED, StartResult.SENT, StartResult.THROTTLED ->
-            "The local model didn't start. Run the Termux setup once, as described in the install notes."
-        null -> "The local model isn't running."
+            "Не удалось запустить локальную модель. Проверьте настройку Termux и путь к стартовому скрипту."
+        null -> "Локальная модель не запущена."
     }
 
     companion object {

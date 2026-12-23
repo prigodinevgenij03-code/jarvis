@@ -1,3 +1,34 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/bg" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient
+                android:angle="315"
+                android:startColor="#151321"
+                android:centerColor="@color/bg"
+                android:endColor="#08080E"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:type="radial"
+                android:gradientRadius="480dp"
+                android:centerX="0.5"
+                android:centerY="0.3"
+                android:startColor="#1D7567D6"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <gradient
+                android:type="radial"
+                android:gradientRadius="560dp"
+                android:centerX="1.0"
+                android:centerY="1.0"
+                android:startColor="#122D68A8"
+                android:endColor="#00000000" />
+        </shape>
+    </item>
+</layer-list>

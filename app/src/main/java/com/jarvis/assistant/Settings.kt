@@ -1,5 +1,6 @@
 package com.jarvis.assistant
 
+import android.annotation.SuppressLint
 import android.content.Context
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
@@ -86,8 +87,11 @@ data class ProviderConfig(
     internal val runtimeClient: OkHttpClient? = null,
 )
 
+// These synchronous commits are intentional: encrypted migrations and legacy-key deletion must finish before return.
+@SuppressLint("ApplySharedPref")
 class Settings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val prefsContext = context.applicationContext
+    private val prefs = prefsContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -95,7 +99,7 @@ class Settings(context: Context) {
 
     /** Whether the model may request screenshots (needs a vision-capable model and Android 11+). */
     var allowScreenshots: Boolean
-        get() = prefs.getBoolean("screenshots", true) // on by default, as in the first versions
+        get() = prefs.getBoolean("screenshots", false) // opt in: screen images may contain private information
         set(v) = prefs.edit().putBoolean("screenshots", v).apply()
 
     var customWakePhrase: String
@@ -105,7 +109,7 @@ class Settings(context: Context) {
     val wakePromptPhrase get() = customWakePhrase.ifEmpty { com.jarvis.assistant.voice.WakePhrase.DEFAULT }
 
     var wakeWordEnabled: Boolean
-        get() = prefs.getBoolean("wake_enabled", true)
+        get() = prefs.getBoolean("wake_enabled", false)
         set(v) = prefs.edit().putBoolean("wake_enabled", v).apply()
 
     /** Whether the user has Jarvis switched on. Only the user changes this, so "Turn off" sticks. */
@@ -119,13 +123,27 @@ class Settings(context: Context) {
 
     /** Free-form facts the agent should know, e.g. "My wife is saved as 'Amaka' in WhatsApp". */
     var personalNotes: String
-        get() = prefs.getString("notes", "")!!
-        set(v) = prefs.edit().putString("notes", v).apply()
+        get() {
+            val stored = prefs.getString("notes", "") ?: ""
+            val value = runCatching { SecureKeyStore.decrypt(prefsContext, stored) }.getOrDefault("")
+            if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("notes", SecureKeyStore.encrypt(prefsContext, value)).commit()
+            }
+            return value
+        }
+        set(v) = prefs.edit().putString("notes", SecureKeyStore.encrypt(prefsContext, v)).apply()
 
     /** The user's own app tips, one per line as "App name: tip". See [com.jarvis.assistant.agent.AppTips]. */
     var appTips: String
-        get() = prefs.getString("app_tips", "")!!
-        set(v) = prefs.edit().putString("app_tips", v).apply()
+        get() {
+            val stored = prefs.getString("app_tips", "") ?: ""
+            val value = runCatching { SecureKeyStore.decrypt(prefsContext, stored) }.getOrDefault("")
+            if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("app_tips", SecureKeyStore.encrypt(prefsContext, value)).commit()
+            }
+            return value
+        }
+        set(v) = prefs.edit().putString("app_tips", SecureKeyStore.encrypt(prefsContext, v)).apply()
 
     /** Show the task island at the top of the screen while Jarvis works. */
     var showIsland: Boolean
@@ -134,7 +152,7 @@ class Settings(context: Context) {
 
     /** Show the floating bubble over other apps (tap to talk). */
     var showBubble: Boolean
-        get() = prefs.getBoolean("bubble", true)
+        get() = prefs.getBoolean("bubble", false)
         set(v) = prefs.edit().putBoolean("bubble", v).apply()
 
     /** Where the bubble was left: which side, and how far down the screen (0 top, 1 bottom). */
@@ -160,7 +178,21 @@ class Settings(context: Context) {
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
         val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        var migrated = false
+        val result = (0 until arr.length()).map { index ->
+            val stored = arr.getJSONObject(index)
+            val rawKey = stored.optString("key")
+            // A corrupted or temporarily unavailable Keystore entry must not crash the whole app.
+            // Keep the ciphertext intact and fail closed by presenting an empty credential.
+            val plainKey = runCatching { SecureKeyStore.decrypt(prefsContext, rawKey) }.getOrDefault("")
+            if (rawKey.isNotEmpty() && !rawKey.startsWith("enc:v1:")) {
+                stored.put("key", SecureKeyStore.encrypt(prefsContext, plainKey))
+                migrated = true
+            }
+            ModelProfile.fromJson(JSONObject(stored.toString()).put("key", plainKey))
+        }
+        if (migrated) prefs.edit().putString("profiles", arr.toString()).commit()
+        return result
     }
 
     var primaryId: String?
@@ -189,12 +221,27 @@ class Settings(context: Context) {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>) =
-        prefs.edit().putString("profiles", JSONArray(list.map { it.toJson() }).toString()).apply()
+    private fun writeProfiles(list: List<ModelProfile>) {
+        val stored = JSONArray()
+        list.forEach { profile ->
+            stored.put(profile.toJson().put("key", SecureKeyStore.encrypt(prefsContext, profile.apiKey)))
+        }
+        prefs.edit().putString("profiles", stored.toString()).apply()
+    }
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
     private fun migrateLegacyProvider() {
-        if (prefs.contains("profiles")) return
+        val existingProfiles = runCatching {
+            JSONArray(prefs.getString("profiles", "[]")).length()
+        }.getOrDefault(0)
+        if (existingProfiles > 0) {
+            // Previous releases could leave the old per-provider plaintext keys behind after
+            // creating the profiles array. The profile entries are now the source of truth.
+            val cleanup = prefs.edit()
+            PROVIDERS.forEach { cleanup.remove("p.${it.id}.key") }
+            cleanup.commit()
+            return
+        }
         val migrated = PROVIDERS.mapNotNull { p ->
             val key = prefs.getString("p.${p.id}.key", "")!!
             val model = prefs.getString("p.${p.id}.model", null)
@@ -206,10 +253,11 @@ class Settings(context: Context) {
             )
         }
         val legacyPrimary = prefs.getString("provider", null)
-        prefs.edit()
-            .putString("profiles", JSONArray(migrated.map { it.toJson() }).toString())
+        writeProfiles(migrated)
+        val cleanup = prefs.edit()
             .putString("primary", migrated.firstOrNull { it.providerId == legacyPrimary }?.id ?: migrated.firstOrNull()?.id)
-            .apply()
+        PROVIDERS.forEach { cleanup.remove("p.${it.id}.key") }
+        cleanup.commit()
     }
 
     // ---- Voice ----
@@ -219,7 +267,12 @@ class Settings(context: Context) {
      * cloud voice in [CLOUD_VOICES] ("openai", "gemini", "elevenlabs", "fish", "custom").
      */
     var voiceEngine: String
-        get() = prefs.getString("voice_engine", "kokoro")!!
+        get() {
+            val saved = prefs.getString("voice_engine", "system") ?: "system"
+            // Kokoro's bundled model is English-only; Russian replies must use Android's ru-RU TTS
+            // or an explicitly configured cloud voice, never the English Kokoro voice.
+            return if (speechLanguage == "ru" && saved == "kokoro") "system" else saved
+        }
         set(v) = prefs.edit().putString("voice_engine", v).apply()
 
     var kokoroSpeaker: Int
@@ -234,9 +287,14 @@ class Settings(context: Context) {
 
     fun cloudVoice(id: String): CloudVoiceConfig {
         val preset = CLOUD_VOICES.first { it.id == id }
+        val storedKey = prefs.getString("tts_${id}_key", "")!!
+        val voiceKey = runCatching { SecureKeyStore.decrypt(prefsContext, storedKey) }.getOrDefault("")
+        if (voiceKey.isNotEmpty() && !storedKey.startsWith("enc:v1:")) {
+            prefs.edit().putString("tts_${id}_key", SecureKeyStore.encrypt(prefsContext, voiceKey)).commit()
+        }
         return CloudVoiceConfig(
             id = id,
-            apiKey = prefs.getString("tts_${id}_key", "")!!.ifEmpty {
+            apiKey = voiceKey.ifEmpty {
                 when (id) {
                     "openai" -> keyFromModels("openai")
                     "gemini" -> keyFromModels("gemini")
@@ -251,7 +309,7 @@ class Settings(context: Context) {
 
     fun saveCloudVoice(c: CloudVoiceConfig) {
         prefs.edit()
-            .putString("tts_${c.id}_key", c.apiKey.trim())
+            .putString("tts_${c.id}_key", SecureKeyStore.encrypt(prefsContext, c.apiKey.trim()))
             .putString("tts_${c.id}_model", c.model.trim())
             .putString("tts_${c.id}_voice", c.voice.trim())
             .putString("tts_${c.id}_url", c.baseUrl.trim().trimEnd('/'))
@@ -266,12 +324,12 @@ class Settings(context: Context) {
 
     /** Let the user talk over Jarvis to interrupt it (the microphone stays on while it speaks). */
     var interruptByTalking: Boolean
-        get() = prefs.getBoolean("barge_in", true)
+        get() = prefs.getBoolean("barge_in", false)
         set(v) = prefs.edit().putBoolean("barge_in", v).apply()
 
     /** After answering, keep listening for a few seconds so a follow-up needs no wake word. */
     var followUp: Boolean
-        get() = prefs.getBoolean("follow_up", true)
+        get() = prefs.getBoolean("follow_up", false)
         set(v) = prefs.edit().putBoolean("follow_up", v).apply()
 
     // ---- Assistant behaviour ----
@@ -281,10 +339,15 @@ class Settings(context: Context) {
         get() = AiMode.parse(prefs.getString("ai_mode", null))
         set(v) = prefs.edit().putString("ai_mode", v.name).apply()
 
-    /** "en" = offline English recognizer; "hi" = Google recognizer in Hindi (also understands Hinglish). */
+    /** Jarvis is Russian-first: command recognition, model prompts and speech stay in Russian. */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
-        set(v) = prefs.edit().putString("speech_lang", if (v == "hi") "hi" else "en").apply()
+        get() = "ru"
+        set(@Suppress("UNUSED_PARAMETER") value) { prefs.edit().putString("speech_lang", "ru").apply() }
+
+    /** Allow the Android speech service (often Google's online recognizer) to receive microphone audio. Off by default. */
+    var allowGoogleSpeechRecognition: Boolean
+        get() = prefs.getBoolean("allow_google_speech", false)
+        set(v) = prefs.edit().putBoolean("allow_google_speech", v).apply()
 
     /** Ask before placing calls or sending messages. */
     var confirmSensitive: Boolean
@@ -300,13 +363,18 @@ class Settings(context: Context) {
 
     /** Start the local server through Termux when it is needed and not running. */
     var localServerAutoStart: Boolean
-        get() = prefs.getBoolean("local_autostart", true)
+        get() = prefs.getBoolean("local_autostart", false)
         set(v) = prefs.edit().putBoolean("local_autostart", v).apply()
 
-    /** Script installed by termux/install-termux.sh. Must be an absolute path inside Termux. */
+    /** Script installed by termux/install-termux.sh. Resolve Termux's private data directory at runtime. */
     var termuxScriptPath: String
-        get() = prefs.getString("termux_script", DEFAULT_TERMUX_SCRIPT) ?: DEFAULT_TERMUX_SCRIPT
-        set(v) = prefs.edit().putString("termux_script", v.ifBlank { DEFAULT_TERMUX_SCRIPT }).apply()
+        get() = prefs.getString("termux_script", null) ?: defaultTermuxScript()
+        set(v) = prefs.edit().putString("termux_script", v.ifBlank { defaultTermuxScript() }).apply()
+
+    private fun defaultTermuxScript(): String = runCatching {
+        val info = prefsContext.packageManager.getApplicationInfo("com.termux", 0)
+        java.io.File(info.dataDir, "files/home/.jarvis/start-llama.sh").absolutePath
+    }.getOrDefault("")
 
     /** Local date (yyyy-MM-dd) of the last daily greeting. Kept across restarts so Jarvis greets once per day. */
     var lastGreetingDate: String?
@@ -320,7 +388,7 @@ class Settings(context: Context) {
 
     /** Save the latest 100 eligible tasks and their replay steps on this device. */
     var rememberTasks: Boolean
-        get() = prefs.getBoolean("remember_tasks", true)
+        get() = prefs.getBoolean("remember_tasks", false)
         set(v) = prefs.edit().putBoolean("remember_tasks", v).apply()
 
     // ---- On-device model runtime (llama-server shipped inside the app) ----
@@ -332,8 +400,15 @@ class Settings(context: Context) {
 
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
-        get() = prefs.getString("runtime_key", "") ?: ""
-        set(v) = prefs.edit().putString("runtime_key", v).apply()
+        get() {
+            val stored = prefs.getString("runtime_key", "") ?: ""
+            val value = runCatching { SecureKeyStore.decrypt(prefsContext, stored) }.getOrDefault("")
+            if (value.isNotEmpty() && !stored.startsWith("enc:v1:")) {
+                prefs.edit().putString("runtime_key", SecureKeyStore.encrypt(prefsContext, value)).commit()
+            }
+            return value
+        }
+        set(v) = prefs.edit().putString("runtime_key", SecureKeyStore.encrypt(prefsContext, v)).apply()
 
     /** Minutes without a request before the model is unloaded to free about 1 GB of memory. 0 = keep it loaded. */
     var runtimeKeepWarmMinutes: Int
@@ -346,7 +421,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean("model_download_mobile", v).apply()
 
     companion object {
-        const val DEFAULT_TERMUX_SCRIPT = "/data/data/com.termux/files/home/.jarvis/start-llama.sh"
+        // Termux paths are resolved through PackageManager instead of assuming a fixed Android data directory.
     }
 }
 

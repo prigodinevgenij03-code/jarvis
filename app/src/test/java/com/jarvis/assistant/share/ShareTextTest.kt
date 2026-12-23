@@ -67,7 +67,7 @@ class ShareTextTest {
                 assertTrue(a.findViewById<TextView>(R.id.status).text.isEmpty())
                 a.findViewById<EditText>(R.id.passage).setText("Edited selection")
                 a.findViewById<TextView>(R.id.read).performClick()
-                assertEquals(app.getString(R.string.share_need_voice), a.findViewById<TextView>(R.id.status).text.toString())
+                assertEquals(app.getString(R.string.share_reading), a.findViewById<TextView>(R.id.status).text.toString())
             }
             scenario.recreate()
             scenario.onActivity { a ->

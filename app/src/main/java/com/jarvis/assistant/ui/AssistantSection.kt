@@ -9,6 +9,7 @@ import android.widget.TextView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.jarvis.assistant.BuildConfig
 import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.AiMode
@@ -18,6 +19,7 @@ import com.jarvis.assistant.ai.ServerHealth
 import com.jarvis.assistant.contacts.PermissionActivity
 import com.jarvis.assistant.memory.MemoryActivity
 import com.jarvis.assistant.runtime.EmbeddedRuntime
+import com.jarvis.assistant.runtime.ModelDownloadService
 
 /** The "Assistant" card on the Settings page: AI mode, voice language, safety and memory switches, on-phone model status. */
 object AssistantSection {
@@ -41,14 +43,14 @@ object AssistantSection {
 
         val langChips = view.findViewById<ChipGroup>(R.id.speechLangChips)
         val langHint = view.findViewById<TextView>(R.id.speechLangHint)
-        langChips.addChoice(context.getString(R.string.lang_en), "en")
-        langChips.addChoice(context.getString(R.string.lang_hi), "hi")
-        langChips.select(settings.speechLanguage)
-        langHint.setText(langText(settings.speechLanguage))
+        // This build is intentionally Russian-only: no hidden switch to English or Hindi recognition.
+        langChips.addChoice(context.getString(R.string.lang_ru), "ru")
+        langChips.select("ru")
+        langHint.setText(langText("ru"))
         langChips.setOnCheckedStateChangeListener { _, _ ->
-            val lang = langChips.selectedTag ?: "en"
-            settings.speechLanguage = lang
-            langHint.setText(langText(lang))
+            settings.speechLanguage = "ru"
+            langChips.select("ru")
+            langHint.setText(langText("ru"))
         }
 
         view.findViewById<MaterialSwitch>(R.id.confirmSwitch).apply {
@@ -58,6 +60,11 @@ object AssistantSection {
         view.findViewById<MaterialSwitch>(R.id.shareMemorySwitch).apply {
             isChecked = settings.shareMemoryWithCloud
             setOnCheckedChangeListener { _, checked -> settings.shareMemoryWithCloud = checked }
+        }
+
+        view.findViewById<MaterialSwitch>(R.id.googleSpeechSwitch).apply {
+            isChecked = settings.allowGoogleSpeechRecognition
+            setOnCheckedChangeListener { _, checked -> settings.allowGoogleSpeechRecognition = checked }
         }
         view.findViewById<MaterialSwitch>(R.id.autoStartSwitch).apply {
             isChecked = settings.localServerAutoStart
@@ -87,7 +94,7 @@ object AssistantSection {
         val runtime = EmbeddedRuntime.get(context)
         runtimeButton.setOnClickListener {
             if (runtime.status.phase == EmbeddedRuntime.Phase.DOWNLOADING) runtime.cancelDownload()
-            else runtime.startDownloadIfNeeded(settings.downloadModelOnMobile || true) // the user pressed the button
+            else ModelDownloadService.start(context, settings.downloadModelOnMobile)
             view.postDelayed({ showRuntime(runtime, runtimeStatus, runtimeButton) }, 600)
         }
         // While this page is open, keep the download/runtime line up to date.
@@ -111,14 +118,22 @@ object AssistantSection {
         val c = text.context
         val (line, label) = when {
             !rt.isSupported() -> c.getString(R.string.runtime_unsupported) to null
-            s.phase == EmbeddedRuntime.Phase.DOWNLOADING ->
-                (if (s.percent >= 0) c.getString(R.string.runtime_downloading_percent, s.percent, s.detail)
-                else c.getString(R.string.runtime_downloading, s.detail)) to c.getString(R.string.pause_download)
+            s.phase == EmbeddedRuntime.Phase.DOWNLOADING -> {
+                val line = if (BuildConfig.BUNDLED_QWEN) {
+                    if (s.percent >= 0) c.getString(R.string.runtime_installing_percent, s.percent, s.detail)
+                    else c.getString(R.string.runtime_installing, s.detail)
+                } else {
+                    if (s.percent >= 0) c.getString(R.string.runtime_downloading_percent, s.percent, s.detail)
+                    else c.getString(R.string.runtime_downloading, s.detail)
+                }
+                line to c.getString(if (BuildConfig.BUNDLED_QWEN) R.string.stop_installation else R.string.pause_download)
+            }
             s.phase == EmbeddedRuntime.Phase.RUNNING -> c.getString(R.string.runtime_running) to null
             s.phase == EmbeddedRuntime.Phase.STARTING -> c.getString(R.string.runtime_starting) to null
             s.phase == EmbeddedRuntime.Phase.FAILED -> c.getString(R.string.runtime_failed, s.detail) to null
             rt.hasModel() -> c.getString(R.string.runtime_installed) to null
-            else -> (s.detail.ifBlank { c.getString(R.string.runtime_not_downloaded) }) to c.getString(R.string.download_embedded_model)
+            else -> (s.detail.ifBlank { c.getString(R.string.runtime_not_downloaded) }) to
+                c.getString(if (BuildConfig.BUNDLED_QWEN) R.string.install_embedded_model else R.string.download_embedded_model)
         }
         text.text = line
         button.visibility = if (label == null) View.GONE else View.VISIBLE
@@ -151,6 +166,9 @@ object AssistantSection {
         AiMode.OFFLINE -> R.string.mode_offline_hint
     }
 
-    private fun langText(lang: String) =
-        if (lang == "hi") R.string.lang_hi_hint else R.string.lang_en_hint
+    private fun langText(lang: String) = when (lang) {
+        "hi" -> R.string.lang_hi_hint
+        "ru" -> R.string.lang_ru_hint
+        else -> R.string.lang_en_hint
+    }
 }

@@ -1,6 +1,7 @@
 package com.jarvis.assistant.ui
 
 import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
 import android.animation.ValueAnimator
 import android.content.Context
 import android.content.Intent
@@ -147,6 +148,21 @@ class TaskIsland(private val service: AccessibilityService) {
         b.expOrb.mode = if (done) ArcReactorView.Mode.IDLE else orbMode
 
         val heard = partial?.invoke().orEmpty()
+        // Poll live transcript text only while listening; idle/working islands should not spin a frame loop.
+        if (mode == Mode.LISTENING && !speaking && partial != null) {
+            if (b.island.onFrame == null) {
+                var lastHeard = heard
+                b.island.onFrame = {
+                    val latest = partial?.invoke().orEmpty()
+                    if (latest != lastHeard) {
+                        lastHeard = latest
+                        main.post { if (ui === b && mode == Mode.LISTENING) render() }
+                    }
+                }
+            }
+        } else {
+            b.island.onFrame = null
+        }
         b.islandText.text = when {
             mode == Mode.LISTENING -> heard.ifEmpty { service.getString(R.string.island_listening) }
             status.isNotEmpty() -> status
@@ -267,6 +283,7 @@ class TaskIsland(private val service: AccessibilityService) {
 
     // ---- Window ----
 
+    @SuppressLint("ClickableViewAccessibility") // Handles ACTION_OUTSIDE only; child controls own normal click actions.
     private fun create(): ViewIslandBinding? {
         // Inflate with the app's theme: the service context has none.
         val b = ViewIslandBinding.inflate(LayoutInflater.from(ContextThemeWrapper(service, R.style.Theme_Jarvis)))
@@ -274,12 +291,6 @@ class TaskIsland(private val service: AccessibilityService) {
         b.expHeader.setOnClickListener { collapse() }
         b.root.setOnTouchListener { _, e ->
             if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { collapse(); true } else false
-        }
-        // Keep live content (what you're saying) fresh while listening.
-        var lastHeard = ""
-        b.island.onFrame = {
-            val heard = partial?.invoke().orEmpty()
-            if (heard != lastHeard) { lastHeard = heard; main.post { if (ui === b) render() } }
         }
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -297,6 +308,13 @@ class TaskIsland(private val service: AccessibilityService) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             }
             title = "Jarvis task island"
+        }.apply {
+            // API 31+ can blur the app behind this translucent overlay.
+            // Android silently falls back to the alpha tint when cross-window blur is unavailable.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                flags = flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                setBlurBehindRadius((24 * density).toInt())
+            }
         }
         return try {
             wm.addView(b.root, p)
@@ -329,10 +347,9 @@ class TaskIsland(private val service: AccessibilityService) {
                     ).top
                 }
             }
-            if (top <= 0) {
-                val id = res.getIdentifier("status_bar_height", "dimen", "android")
-                top = if (id > 0) res.getDimensionPixelSize(id) else (24 * res.displayMetrics.density).toInt()
-            }
+            // The accessibility overlay context has no window insets before Android 11.
+            // Use a conservative status-bar fallback instead of reflecting a private platform resource.
+            if (top <= 0) top = (24 * res.displayMetrics.density).toInt()
             return top + gap
         }
     }

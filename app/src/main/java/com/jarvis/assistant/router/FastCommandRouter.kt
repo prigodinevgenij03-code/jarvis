@@ -10,8 +10,10 @@ object FastCommandRouter {
     private const val MAX_WORDS = 12
 
     private val MODE = Regex("""^(?:go |switch to |switch |use |set |turn on )?(offline|online|auto|automatic)(?: mode)?(?: on| karo| kar do| kar de| chalu karo)?$""")
-    private val LANG_VERBS = setOf("speak", "listen", "talk", "understand", "reply", "bolo", "suno", "samjho")
-    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english)(?: mode)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""")
+    private val RU_MODE = Regex("""^(?:(?:переключи(?:сь)?|включи|установи|on|set)\s+(?:на\s+)?)?(автономный|оффлайн|офлайн|онлайн|автоматический|авто)(?:\s+режим)?$""", RegexOption.IGNORE_CASE)
+    private val LANG_VERBS = setOf("speak", "listen", "talk", "understand", "reply", "bolo", "suno", "samjho",
+        "говори", "слушай", "отвечай", "понимай")
+    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho|говори|слушай|отвечай|понимай)(?: to me| мне)?(?: in| me| mein| на)? )?(hindi|hinglish|english|russian|русский|русском|по-русски|по русски)(?: mode| режим| режиме)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""", RegexOption.IGNORE_CASE)
 
     private val BACK = Regex("""^(?:go |press |navigate |take me )?back(?: button| karo| kar do| jao| chalo| ja)?$|^(?:peeche|piche|wapas|vapas)(?: jao| ja| chalo| karo| kar do)?$""")
     private val HOME = Regex("""^(?:go |press |take me |navigate |show )?(?:to )?(?:the )?home(?: screen| button| page)?(?: par| pe)?(?: jao| ja| chalo| karo| kar do| dikhao)?$""")
@@ -38,6 +40,9 @@ object FastCommandRouter {
     private val NEXT_WORDS = setOf("next", "skip", "agla", "agle", "aage")
     private val PREV_WORDS = setOf("previous", "prev", "pichla", "pichle", "pichhla", "last")
 
+    private val RUSSIAN_TIME = Regex("""^(?:сколько(?: сейчас)? времени|который(?: сейчас)? час|сколько сейчас часов|назови время|скажи время)$""", RegexOption.IGNORE_CASE)
+    private val RUSSIAN_DATE = Regex("""^(?:какое сегодня число|какая сегодня дата|какой сегодня день|назови дату)$""", RegexOption.IGNORE_CASE)
+    private val RUSSIAN_BATTERY = Regex("""^(?:сколько осталось батареи|сколько заряда|какой заряд батареи|уровень батареи)$""", RegexOption.IGNORE_CASE)
     private val TIME = Regex("""^(?:what(?: s|s| is)? the time(?: now| right now)?|what time is it(?: now| right now)?|tell me the time|current time|time kya hai|time kya hua hai|time kitna hua hai|kitne baje hain?|time batao|time bata do)$""")
     private val DATE = Regex("""^(?:what(?: s|s| is)? (?:the )?(?:date|day)(?: today| is it)?|what day is it(?: today)?|today s date|todays date|aaj (?:ki )?date(?: kya hai)?|aaj kya date hai|aaj kaun sa din hai|aaj konsa din hai|date kya hai|which day is it)$""")
     private val BATTERY = Regex("""^(?:what(?: s|s| is)? (?:the )?battery(?: level| percentage| percent)?|how much battery(?: is left| do i have| left)?|battery (?:level|percentage|percent|status)|battery kitni (?:hai|hain|bachi hai)|battery kitna hai|battery kitne percent hai)$""")
@@ -90,8 +95,31 @@ object FastCommandRouter {
 
     /** Returns the command if [raw] is a complete simple command, otherwise null. */
     fun parse(raw: String): FastCommand? {
+        val rawRussian = raw.trim().lowercase()
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        when {
+            RUSSIAN_TIME.matches(rawRussian) -> return FastCommand.Ask(QueryKind.TIME)
+            RUSSIAN_DATE.matches(rawRussian) -> return FastCommand.Ask(QueryKind.DATE)
+            RUSSIAN_BATTERY.matches(rawRussian) -> return FastCommand.Ask(QueryKind.BATTERY)
+        }
+        RU_MODE.matchEntire(rawRussian)?.let { match ->
+            return FastCommand.SetMode(
+                when (match.groupValues[1].lowercase()) {
+                    "онлайн" -> AiMode.ONLINE
+                    "автоматический", "авто" -> AiMode.AUTO
+                    else -> AiMode.OFFLINE
+                }
+            )
+        }
         val t = Lexicon.clean(raw)
         if (t.isEmpty()) return null
+        when {
+            RUSSIAN_TIME.matches(t) -> return FastCommand.Ask(QueryKind.TIME)
+            RUSSIAN_DATE.matches(t) -> return FastCommand.Ask(QueryKind.DATE)
+            RUSSIAN_BATTERY.matches(t) -> return FastCommand.Ask(QueryKind.BATTERY)
+        }
         GuideTopic.parse(t)?.let { return it }
         val words = t.split(' ')
         if (words.size > MAX_WORDS) return null
@@ -114,6 +142,15 @@ object FastCommandRouter {
     }
 
     private fun mode(t: String): FastCommand? {
+        RU_MODE.matchEntire(t)?.let { match ->
+            return FastCommand.SetMode(
+                when (match.groupValues[1].lowercase()) {
+                    "онлайн" -> AiMode.ONLINE
+                    "автоматический", "авто" -> AiMode.AUTO
+                    else -> AiMode.OFFLINE
+                }
+            )
+        }
         val m = MODE.matchEntire(t) ?: return null
         val explicit = "mode" in t || t.startsWith("go ") || t.startsWith("switch") || t.startsWith("use ") ||
             t.startsWith("set ") || "karo" in t || "kar do" in t
@@ -127,15 +164,10 @@ object FastCommandRouter {
         else -> null
     }
 
-    private fun language(t: String, words: List<String>): FastCommand? {
-        val m = LANG.matchEntire(t) ?: return null
-        if (words.size == 1) return null
-        // Only an explicit request switches: "hindi mode", "speak in english", "hindi mein bolo". A bare "hindi mein"
-        // heard inside other speech must not change how Jarvis listens.
-        val explicit = "mode" in words || words.first() in LANG_VERBS || words.drop(1).any { it in LANG_VERBS || it == "karo" }
-        if (!explicit) return null
-        return FastCommand.SetLanguage(if (m.groupValues[1] == "english") "en" else "hi")
-    }
+    // The assistant is intentionally Russian-only in this build. A request to change language
+    // must not silently switch recognition or model prompts away from Russian.
+    @Suppress("UNUSED_PARAMETER")
+    private fun language(t: String, words: List<String>): FastCommand? = null
 
     private fun press(t: String): FastCommand? = when {
         BACK.matches(t) -> FastCommand.Press("back")
